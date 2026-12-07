@@ -46,7 +46,7 @@ test('GatewayNodeConfigSchema: valida maxTokens inteiro positivo e apiKeyRef nao
   }
 });
 
-test('CacheNodeConfigSchema: valida politicas de eviction e threshold', () => {
+test('CacheNodeConfigSchema: valida politicas de eviction, threshold e bypass', () => {
   const parsed = CacheNodeConfigSchema.parse({
     similarityThreshold: 0.9,
     evictPolicy: 'lru',
@@ -55,10 +55,17 @@ test('CacheNodeConfigSchema: valida politicas de eviction e threshold', () => {
   assert.equal(parsed.similarityThreshold, 0.9);
   assert.equal(parsed.evictPolicy, 'lru');
   assert.equal(parsed.maxEntries, 10000);
+  assert.equal(parsed.bypass, false);
+  assert.equal(CacheNodeConfigSchema.parse({ bypass: true }).bypass, true);
 
   assert.throws(() => {
     CacheNodeConfigSchema.parse({
       similarityThreshold: 1.5,
+    });
+  });
+  assert.throws(() => {
+    CacheNodeConfigSchema.parse({
+      bypass: 'sim',
     });
   });
 });
