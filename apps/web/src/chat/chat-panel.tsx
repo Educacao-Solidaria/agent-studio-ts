@@ -9,6 +9,8 @@ import { cn } from "../lib/cn.ts";
 import { redactor } from "../lib/redact.ts";
 import { CompletionSoundToggle, useCompletionSound } from "./completion-sound.tsx";
 import { ExportChat } from "./export-chat.tsx";
+import type { ModelPricing } from "./model-pricing.ts";
+import { type ModelOption, ModelSelector } from "./model-selector.tsx";
 import type { SSEOptions } from "./sse-reader.ts";
 import { StopButton, useStreamControl } from "./stream-control.tsx";
 import { StreamingText } from "./streaming-text.tsx";
@@ -22,6 +24,10 @@ export type ChatPanelProps = {
   endpoint?: string;
   /** Modelo enviado no payload ao gateway. */
   model?: string;
+  /** Lista opcional de modelos exibida no seletor. */
+  models?: readonly ModelOption[];
+  /** Notifica troca de modelo no seletor. */
+  onModelChange?: (model: string) => void;
   /** Histórico inicial (útil para restauração de sessão ou stories). */
   initialMessages?: readonly ChatMessage[];
   /** Cabeçalhos adicionais encaminhados no pedido SSE. */
@@ -64,6 +70,8 @@ function mergeToolCall(
 export function ChatPanel({
   endpoint = "/v1/chat/completions",
   model = "openrouter/mock-model",
+  models,
+  onModelChange,
   initialMessages = [],
   headers,
   sseOptions,
@@ -73,6 +81,8 @@ export function ChatPanel({
   className,
 }: ChatPanelProps) {
   const headingId = useId();
+  const [selectedModel, setSelectedModel] = useState(model);
+  const [selectedPricing, setSelectedPricing] = useState<ModelPricing>();
   const [messages, setMessages] = useState<ChatMessage[]>(() => [...initialMessages]);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(() =>
@@ -87,6 +97,11 @@ export function ChatPanel({
   const stream = useStreamControl();
   const ttft = useTtft();
   const sound = useCompletionSound();
+
+  useEffect(() => {
+    setSelectedModel(model);
+    setSelectedPricing(undefined);
+  }, [model]);
 
   useEffect(() => {
     onChangeRef.current?.(messages);
@@ -108,7 +123,7 @@ export function ChatPanel({
       role: "assistant",
       content: "",
       timestamp: Date.now(),
-      metadata: { model },
+      metadata: { model: selectedModel },
     };
     const history = [...messages, userMsg];
 
@@ -120,7 +135,7 @@ export function ChatPanel({
 
     const measure = ttft.start();
     const body = JSON.stringify({
-      model,
+      model: selectedModel,
       stream: true,
       messages: history.map((m) => ({
         role: m.role,
@@ -224,11 +239,20 @@ export function ChatPanel({
       )}
     >
       <header className="flex flex-wrap items-center justify-between gap-2 border-b bg-surface px-4 py-2.5">
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2">
           <h2 id={headingId} className="font-semibold text-sm">
             Chat do Agente
           </h2>
-          <Badge variant="neutral">{model}</Badge>
+          <ModelSelector
+            value={selectedModel}
+            models={models}
+            disabled={stream.streaming}
+            onChange={(next, pricing) => {
+              setSelectedModel(next);
+              setSelectedPricing(pricing);
+              onModelChange?.(next);
+            }}
+          />
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <ExportChat messages={messages} />
@@ -324,7 +348,8 @@ export function ChatPanel({
           <div className="flex flex-wrap items-center gap-3">
             <TtftIndicator state={ttft.state} />
             <TokenCounter
-              model={model}
+              model={selectedModel}
+              pricing={selectedPricing}
               usage={usage}
               prompt={lastUser}
               completion={lastAssistant}
