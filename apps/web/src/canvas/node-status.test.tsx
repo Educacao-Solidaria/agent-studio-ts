@@ -30,11 +30,11 @@ vi.mock("./default-node.tsx", async (importOriginal) => {
 });
 
 const nodes: StudioNode[] = ["a", "b", "c"].map((id, i) => ({
-  ...{ id, type: i === 0 ? "prompt" : "gateway", position: { x: i * 300, y: 0 } },
+  ...{ id, type: "custom", position: { x: i * 300, y: 0 } },
   ...{ state: "idle", data: {} },
 }));
 const edges: StudioEdge[] = [
-  { id: "a-b", source: "a", sourceHandle: "prompt", target: "b", targetHandle: "prompt" },
+  { id: "a-b", source: "a", sourceHandle: "out", target: "b", targetHandle: "in" },
 ];
 const node = (id: string) => screen.getByTestId(`rf__node-${id}`);
 

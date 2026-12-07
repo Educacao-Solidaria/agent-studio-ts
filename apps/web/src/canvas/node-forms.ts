@@ -15,7 +15,7 @@ export type Field<C = Record<string, unknown>> = {
   label: string;
   required?: boolean;
 } & (
-  | { kind: "text" | "textarea" | "list" }
+  | { kind: "text" | "textarea" | "template" | "list" }
   | { kind: "checkbox"; default: boolean }
   | { kind: "number"; min?: number; max?: number; step?: number }
   | { kind: "select" | "options"; options: Record<string, string> }
@@ -58,7 +58,7 @@ const FORM_BY_TYPE = {
     { key: "rerankTopN", label: "Top-N do rerank", kind: "number", min: 1, step: 1 },
   ] satisfies Field<RagNodeConfig>[],
   prompt: [
-    { key: "template", label: "Template", kind: "textarea", required: true },
+    { key: "template", label: "Template", kind: "template", required: true },
     { key: "variables", label: "Variáveis (separadas por vírgula)", kind: "list" },
   ] satisfies Field<PromptNodeConfig>[],
   eval: [
