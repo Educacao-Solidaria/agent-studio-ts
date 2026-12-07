@@ -137,21 +137,24 @@ export function ModelSelector({
   const currentCost = current.pricing ? formatPerMillion(current.pricing.completion) : null;
 
   return (
-    <DropdownMenu defaultOpen={defaultOpen}>
+    <DropdownMenu defaultOpen={defaultOpen} modal={false}>
       <DropdownMenuTrigger asChild>
         <Button
           variant="secondary"
           size="sm"
           disabled={disabled}
-          aria-label={`Modelo: ${current.label}${currentCost ? ` (${currentCost})` : ""}`}
           className={cn("max-w-full gap-1.5 px-2.5 text-xs", className)}
         >
           <Icon name="agent" size={14} className="shrink-0 text-muted-foreground" />
+          <span className="sr-only">Modelo:</span>{" "}
           <span className="truncate font-medium">{current.label}</span>
           {currentCost && (
-            <Badge variant="neutral" className="hidden sm:inline-flex">
-              {currentCost}
-            </Badge>
+            <>
+              {" "}
+              <Badge variant="neutral" className="hidden sm:inline-flex">
+                {currentCost}
+              </Badge>
+            </>
           )}
           <Icon name="expand" size={14} className="shrink-0 text-muted-foreground" />
         </Button>
