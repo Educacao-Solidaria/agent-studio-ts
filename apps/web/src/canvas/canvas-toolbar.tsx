@@ -1,6 +1,7 @@
 import { Panel, useReactFlow, useStoreApi } from "@xyflow/react";
-import { Fragment, useId, useState } from "react";
+import { Fragment, type KeyboardEvent, useId, useRef, useState } from "react";
 import { Icon, type IconName } from "../components/icons.tsx";
+import { Badge } from "../components/ui/badge.tsx";
 import { Button } from "../components/ui/button.tsx";
 import { popoverClass } from "../components/ui/overlay.ts";
 import { cn } from "../lib/cn.ts";
@@ -8,6 +9,7 @@ import { retryImport } from "../lib/retry-import.ts";
 import { layoutNodes, loadDagre } from "./auto-layout.ts";
 import { FIT_VIEW, type StudioFlowEdge, type StudioFlowNode } from "./flow.ts";
 import { useStatusStore } from "./node-status.ts";
+import type { PipelineLintDiagnostic } from "./pipeline-linter.ts";
 import {
   ariaKeys,
   keyHint,
@@ -83,6 +85,92 @@ function ShortcutList() {
           </Fragment>
         ))}
       </dl>
+    </div>
+  );
+}
+
+function LintIndicator({
+  diagnostics,
+  onSelectNode,
+}: {
+  diagnostics: readonly PipelineLintDiagnostic[];
+  onSelectNode?: (id: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const active = diagnostics.filter(
+    (d) => d.category !== "missing-config" || d.severity === "error",
+  );
+  if (active.length === 0) return null;
+  const errors = diagnostics.filter((d) => d.severity === "error").length;
+  const warnings = diagnostics.length - errors;
+  const parts = [
+    errors > 0 && `${errors} ${errors === 1 ? "erro" : "erros"}`,
+    warnings > 0 && `${warnings} ${warnings === 1 ? "aviso" : "avisos"}`,
+  ].filter(Boolean);
+  const onEsc = (e: KeyboardEvent) => {
+    if (e.key === "Escape") {
+      setOpen(false);
+      buttonRef.current?.focus();
+    }
+  };
+  return (
+    <div className="relative">
+      <Button
+        ref={buttonRef}
+        variant="secondary"
+        size="sm"
+        className="h-8 px-2.5"
+        aria-expanded={open}
+        aria-controls={id}
+        aria-label={`Alertas do fluxo: ${parts.join(", ")}`}
+        onClick={() => setOpen(!open)}
+        onKeyDown={onEsc}
+      >
+        <Icon
+          name={errors > 0 ? "error" : "warning"}
+          className={errors > 0 ? "text-danger" : "text-warning"}
+        />
+        {parts.join(", ")}
+      </Button>
+      <ul
+        id={id}
+        hidden={!open}
+        aria-label="Diagnósticos do fluxo"
+        className={cn(
+          popoverClass,
+          "absolute top-10 left-0 grid max-h-64 w-80 gap-1.5 overflow-y-auto p-3 text-sm",
+        )}
+      >
+        {diagnostics.map((d, i) => (
+          <li key={`${d.code}-${d.nodeId ?? i}-${d.portId ?? d.field ?? i}`}>
+            {d.nodeId && onSelectNode ? (
+              <button
+                type="button"
+                className="flex w-full items-start gap-2 rounded p-1 text-left hover:bg-muted"
+                onKeyDown={onEsc}
+                onClick={() => {
+                  onSelectNode(d.nodeId as string);
+                  setOpen(false);
+                }}
+              >
+                <Badge variant={d.severity === "error" ? "danger" : "warning"}>
+                  {d.severity === "error" ? "Erro" : "Aviso"}
+                </Badge>
+                <span className="text-xs leading-5">{d.message}</span>
+              </button>
+            ) : (
+              <div className="flex items-start gap-2 p-1">
+                <Badge variant={d.severity === "error" ? "danger" : "warning"}>
+                  {d.severity === "error" ? "Erro" : "Aviso"}
+                </Badge>
+                <span className="text-xs leading-5">{d.message}</span>
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -180,11 +268,25 @@ export type CanvasToolbarProps = Pick<TemplatePickerProps, "opening"> & {
   canGroup?: boolean;
   onGroup?: () => void;
   groupError?: string | null;
+  lintDiagnostics?: readonly PipelineLintDiagnostic[];
+  onSelectLintNode?: (id: string) => void;
 };
 
 /** Ferramentas no canto do canvas: o que o teclado faz, também ao alcance do mouse e do toque. */
 export function CanvasToolbar(props: CanvasToolbarProps) {
-  const { onAddNode, undo, redo, canUndo, canRedo, opening, canGroup, onGroup, groupError } = props;
+  const {
+    onAddNode,
+    undo,
+    redo,
+    canUndo,
+    canRedo,
+    opening,
+    canGroup,
+    onGroup,
+    groupError,
+    lintDiagnostics,
+    onSelectLintNode,
+  } = props;
   return (
     <Panel position="top-left">
       {/* fieldset: o grupo nativo (papel "group"), com nome para o leitor de tela. */}
@@ -212,6 +314,9 @@ export function CanvasToolbar(props: CanvasToolbarProps) {
         <OrganizeButton />
         <ExportButton />
         <ShortcutList />
+        {lintDiagnostics && (
+          <LintIndicator diagnostics={lintDiagnostics} onSelectNode={onSelectLintNode} />
+        )}
         {groupError && (
           <p role="alert" className="self-center text-danger text-sm">
             {groupError}

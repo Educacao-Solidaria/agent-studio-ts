@@ -67,7 +67,7 @@ export const StudioNodeSchema = z.object({
     y: z.number(),
   }),
   state: NodeExecutionStateSchema.default('idle'),
-  data: z.record(z.unknown()).default({}),
+  data: z.record(z.string(), z.unknown()).default({}),
   error: z.string().optional(),
   lastExecutionDurationMs: z.number().nonnegative().optional(),
 });

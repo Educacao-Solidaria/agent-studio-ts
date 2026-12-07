@@ -19,7 +19,7 @@ import {
   useStore,
   type XYPosition,
 } from "@xyflow/react";
-import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { cn } from "../lib/cn.ts";
 import { CanvasToolbar } from "./canvas-toolbar.tsx";
 import { refusalMessage } from "./connection-rules.ts";
@@ -28,6 +28,7 @@ import {
   edgeAriaLabel,
   FIT_VIEW,
   STATE_COLORS,
+  type StudioFlowEdge,
   type StudioFlowNode,
   toFlowEdge,
   toFlowNode,
@@ -42,6 +43,12 @@ import {
   useLiveStatus,
 } from "./node-status.ts";
 import { nodeTypes } from "./node-types.ts";
+import {
+  EMPTY_LINT_DIAGNOSTICS,
+  lintCanvasPipeline,
+  type PipelineLintDiagnostic,
+  sameLintInput,
+} from "./pipeline-linter.ts";
 import { duplicateSelection, selectAll } from "./selection.ts";
 import { keyHint, SHORTCUTS, useShortcuts } from "./shortcuts.ts";
 import {
@@ -217,8 +224,18 @@ export function StudioCanvas({
   // store do React Flow (e mais uma rodada de todos os seletores dele) por quadro. Layout effect:
   // a ref já tem o grafo do commit antes de qualquer evento seguinte consultar a função.
   const graph = useRef({ nodes, edges });
+  const prevLint = useRef<{
+    nodes: StudioFlowNode[];
+    edges: StudioFlowEdge[];
+    diagnostics: readonly PipelineLintDiagnostic[];
+  } | null>(null);
+  const lintDiagnostics =
+    prevLint.current && sameLintInput(prevLint.current.nodes, prevLint.current.edges, nodes, edges)
+      ? prevLint.current.diagnostics
+      : lintCanvasPipeline(nodes, edges).diagnostics;
   useLayoutEffect(() => {
     graph.current = { nodes, edges };
+    prevLint.current = { nodes, edges, diagnostics: lintDiagnostics };
   });
   const isValidConnection = useCallback(
     (link: Edge | Connection) =>
@@ -256,6 +273,18 @@ export function StudioCanvas({
   );
   const selected = nodes.filter((node) => node.selected);
   const editing = selected.length === 1 ? selected[0] : undefined; // um nó por vez
+  const editingId = editing?.id;
+  const nodeLint = useMemo(() => {
+    if (!editingId) return EMPTY_LINT_DIAGNOSTICS;
+    const list = lintDiagnostics.filter(
+      (d) => d.nodeId === editingId && (d.category !== "missing-config" || d.severity === "error"),
+    );
+    return list.length > 0 ? list : EMPTY_LINT_DIAGNOSTICS;
+  }, [lintDiagnostics, editingId]);
+  const selectLintNode = useCallback(
+    (id: string) => setNodes((all) => all.map((n) => ({ ...n, selected: n.id === id }))),
+    [setNodes],
+  );
   const saveConfig = useCallback(
     (id: string, config: Record<string, unknown>) =>
       setNodes((all) => all.map((n) => (n.id === id ? { ...n, data: { ...n.data, config } } : n))),
@@ -313,6 +342,8 @@ export function StudioCanvas({
           <Toolbar
             {...{ onAddNode: openPaletteAtCenter, opening, onGroup: groupSelected, groupError }}
             canGroup={selected.length >= 2}
+            lintDiagnostics={lintDiagnostics}
+            onSelectLintNode={selectLintNode}
             {...history}
           />
           <Palette at={insertAt} onClose={closePalette} />
@@ -323,6 +354,7 @@ export function StudioCanvas({
           onSave={saveConfig}
           onClose={closeDrawer}
           onExpandSubgraph={expandModule}
+          lintIssues={nodeLint}
         />
       </div>
     </StatusProvider>
