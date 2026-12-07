@@ -54,7 +54,7 @@ export const PromptNodeConfigSchema = z.object({
 });
 
 export const EvalNodeConfigSchema = z.object({
-  metrics: z.array(z.enum(['relevance', 'latency', 'accuracy', 'cost'])).min(1),
+  metrics: z.array(z.enum(['faithfulness', 'relevance', 'latency', 'accuracy', 'cost'])).min(1),
   minPassScore: z.number().min(0).max(1).default(0.8),
   alertOnFailure: z.boolean().default(true),
 });
