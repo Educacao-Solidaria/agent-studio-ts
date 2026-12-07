@@ -24,6 +24,7 @@ import { cn } from "../lib/cn.ts";
 import { CanvasToolbar } from "./canvas-toolbar.tsx";
 import { refusalMessage } from "./connection-rules.ts";
 import type { StudioEdge, StudioNode } from "./domain.ts";
+import type { DraftStorage } from "./draft-storage.ts";
 import {
   edgeAriaLabel,
   FIT_VIEW,
@@ -57,6 +58,7 @@ import {
   groupCanvasSelection,
   refuseSubgraphConnection,
 } from "./subgraphs.ts";
+import { useFlowAutoSave } from "./use-flow-autosave.ts";
 import { useFlowHistory } from "./use-flow-history.ts";
 
 /** Zoom de 10% (um fluxo grande inteiro na tela) a 200% (ler o detalhe de um nó). */
@@ -129,6 +131,10 @@ export type StudioCanvasProps = {
   /** Transições ao vivo (a `NodeStateMachine` do Luan); sem elas, vale o `state` de cada nó. */
   execution?: ExecutionSource;
   className?: string;
+  /** Identificador do rascunho persistido em IndexedDB; omitido em canvases isolados/stories. */
+  draftId?: string;
+  draftStorage?: DraftStorage;
+  autoSaveDelayMs?: number;
 };
 
 /** O porquê da recusa enquanto a ligação em arraste está sobre uma porta que não a aceita. */
@@ -183,6 +189,9 @@ export function StudioCanvas({
   initialEdges = [],
   execution,
   className,
+  draftId,
+  draftStorage,
+  autoSaveDelayMs,
 }: StudioCanvasProps) {
   // Execução fora do estado do React Flow: uma transição renderiza só o nó (e as arestas e o
   // ponto do mini-mapa) dela, nunca o canvas inteiro.
@@ -194,6 +203,21 @@ export function StudioCanvas({
   const [nodes, setNodes, onNodesChange] = useNodesState(startNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(startEdges);
   const history = useFlowHistory(nodes, edges, setNodes, setEdges);
+  const onRestoreDraft = useCallback(
+    (nextNodes: StudioFlowNode[], nextEdges: StudioFlowEdge[]) => {
+      setNodes(nextNodes);
+      setEdges(nextEdges);
+    },
+    [setNodes, setEdges],
+  );
+  const autoSave = useFlowAutoSave({
+    draftId,
+    storage: draftStorage,
+    delayMs: autoSaveDelayMs,
+    nodes,
+    edges,
+    onRestore: onRestoreDraft,
+  });
   useShortcuts({
     undo: history.undo,
     redo: history.redo,
@@ -344,6 +368,8 @@ export function StudioCanvas({
             canGroup={selected.length >= 2}
             lintDiagnostics={lintDiagnostics}
             onSelectLintNode={selectLintNode}
+            autoSaveStatus={autoSave.status}
+            autoSaveError={autoSave.error}
             {...history}
           />
           <Palette at={insertAt} onClose={closePalette} />

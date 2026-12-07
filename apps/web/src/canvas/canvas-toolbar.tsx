@@ -19,6 +19,7 @@ import {
   type ShortcutId,
 } from "./shortcuts.ts";
 import { TemplatePicker, type TemplatePickerProps } from "./template-picker.tsx";
+import type { AutoSaveStatus } from "./use-flow-autosave.ts";
 
 type ToolProps = { id: ShortcutId; icon: IconName; onClick: () => void; disabled: boolean };
 
@@ -270,6 +271,14 @@ export type CanvasToolbarProps = Pick<TemplatePickerProps, "opening"> & {
   groupError?: string | null;
   lintDiagnostics?: readonly PipelineLintDiagnostic[];
   onSelectLintNode?: (id: string) => void;
+  autoSaveStatus?: AutoSaveStatus;
+  autoSaveError?: string | null;
+};
+
+const AUTO_SAVE_LABELS: Partial<Record<AutoSaveStatus, string>> = {
+  saving: "Salvando rascunho...",
+  saved: "Rascunho salvo",
+  recovered: "Rascunho recuperado",
 };
 
 /** Ferramentas no canto do canvas: o que o teclado faz, também ao alcance do mouse e do toque. */
@@ -286,7 +295,10 @@ export function CanvasToolbar(props: CanvasToolbarProps) {
     groupError,
     lintDiagnostics,
     onSelectLintNode,
+    autoSaveStatus,
+    autoSaveError,
   } = props;
+  const autoSaveText = autoSaveStatus ? AUTO_SAVE_LABELS[autoSaveStatus] : undefined;
   return (
     <Panel position="top-left">
       {/* fieldset: o grupo nativo (papel "group"), com nome para o leitor de tela. */}
@@ -316,6 +328,14 @@ export function CanvasToolbar(props: CanvasToolbarProps) {
         <ShortcutList />
         {lintDiagnostics && (
           <LintIndicator diagnostics={lintDiagnostics} onSelectNode={onSelectLintNode} />
+        )}
+        {autoSaveText && !autoSaveError && (
+          <span className="self-center px-1.5 text-muted-foreground text-xs">{autoSaveText}</span>
+        )}
+        {autoSaveError && (
+          <p role="alert" className="self-center text-danger text-sm">
+            {autoSaveError}
+          </p>
         )}
         {groupError && (
           <p role="alert" className="self-center text-danger text-sm">
