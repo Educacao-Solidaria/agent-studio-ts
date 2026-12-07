@@ -94,6 +94,15 @@ describe("rascunho", () => {
     const evals = formFor("eval");
     const metrics = { metrics: ["latency", "cost"], minPassScore: 0.9, alertOnFailure: false };
     expect(fromDraft(toDraft(metrics, evals), evals)).toEqual(metrics);
+
+    const cache = formFor("cache");
+    const cacheDraft = toDraft({ similarityThreshold: 0.9, evictPolicy: "lfu" }, cache);
+    expect(cacheDraft.bypass).toBe(false);
+    expect(fromDraft({ ...cacheDraft, bypass: true }, cache)).toMatchObject({
+      similarityThreshold: 0.9,
+      evictPolicy: "lfu",
+      bypass: true,
+    });
   });
 
   it("tipo sem config no contrato ou desconhecido não tem formulário", () => {

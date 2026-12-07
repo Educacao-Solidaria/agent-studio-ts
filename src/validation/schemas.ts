@@ -34,6 +34,7 @@ export const CacheNodeConfigSchema = z.object({
   maxEntries: z.number().int().positive().default(10000),
   ttlSeconds: z.number().int().nonnegative().default(3600),
   evictPolicy: z.enum(['lru', 'lfu', 'fifo']).default('lru'),
+  bypass: z.boolean().default(false),
 });
 
 export const RagNodeConfigSchema = z.object({

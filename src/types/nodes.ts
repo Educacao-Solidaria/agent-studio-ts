@@ -19,6 +19,7 @@ export interface CacheNodeConfig {
   maxEntries: number;
   ttlSeconds: number;
   evictPolicy: 'lru' | 'lfu' | 'fifo';
+  bypass?: boolean;
 }
 
 export interface RagNodeConfig {

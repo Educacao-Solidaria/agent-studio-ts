@@ -45,6 +45,7 @@ const FORM_BY_TYPE = {
     { key: "maxEntries", label: "Máximo de entradas", kind: "number", min: 1, step: 1 },
     { key: "ttlSeconds", label: "Validade (s)", kind: "number", min: 0, step: 1 },
     { key: "evictPolicy", label: "Política de descarte", kind: "select", options: EVICT },
+    { key: "bypass", label: "Ignorar cache (bypass)", kind: "checkbox", default: false },
   ] satisfies Field<CacheNodeConfig>[],
   rag: [
     { key: "collectionName", label: "Coleção", kind: "text", required: true },
