@@ -14,6 +14,8 @@ const MOVING: Record<string, string> = {
   "chat/auto-scroll.stories.tsx › Streaming": "uma palavra a cada 60 ms por 36 s",
   "chat/virtual-messages.stories.tsx › Streaming": "texto chegando por timer, sem fim",
   "chat/ttft.stories.tsx › Waiting": "cronômetro a cada quadro; Measured e Stopped cobrem o layout",
+  "chat/streaming-text.stories.tsx › LiveTypewriter":
+    "efeito typewriter contínuo em laço; Complete e WithCodeBlock cobrem o layout",
   "telemetry/perf-charts.stories.tsx › Live": "amostra nova a cada 1,5 s",
 };
 // O rastro do erro muda com o código (URL, linha e coluna): a caixa entra na foto, o texto não.
