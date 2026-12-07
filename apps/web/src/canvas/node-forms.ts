@@ -49,9 +49,11 @@ const FORM_BY_TYPE = {
   ] satisfies Field<CacheNodeConfig>[],
   rag: [
     { key: "collectionName", label: "Coleção", kind: "text", required: true },
+    { key: "collections", label: "Coleções adicionais (separadas por vírgula)", kind: "list" },
     { key: "topK", label: "Top-k", kind: "number", min: 1, max: 100, step: 1 },
     { key: "minScore", label: "Score mínimo", kind: "number", min: 0, max: 1 },
     { key: "searchMode", label: "Modo de busca", kind: "select", options: SEARCH },
+    { key: "rrfK", label: "Constante RRF (k)", kind: "number", min: 1, step: 1 },
     { key: "rerank", label: "Reordenar resultados (rerank)", kind: "checkbox", default: true },
     { key: "rerankTopN", label: "Top-N do rerank", kind: "number", min: 1, step: 1 },
   ] satisfies Field<RagNodeConfig>[],
