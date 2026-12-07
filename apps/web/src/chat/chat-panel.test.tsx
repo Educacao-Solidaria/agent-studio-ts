@@ -120,6 +120,32 @@ describe("ChatPanel", () => {
     await waitFor(() => expect(modelsSeen).toEqual(["deepseek/deepseek-chat"]));
   });
 
+  it("abre modal de citação RAG ao clicar em badge [1] ligado a resultado de tool", async () => {
+    const ragPayload =
+      '{"results":[{"rank":1,"dense_score":0.91,"chunk":{"id":"chk-9","document_id":"d9","content":"Inscrições até dia 18.","metadata":{"source_uri":"https://u:p@mec.gov/edital.pdf?token=sec"}}}]}';
+    const tc = {
+      id: "tc1",
+      type: "function" as const,
+      function: { name: "hybrid_search", arguments: "{}" },
+    };
+    const msgs = [
+      {
+        id: "a1",
+        role: "assistant" as const,
+        content: "Veja o prazo [1].",
+        timestamp: 2,
+        toolCalls: [tc],
+      },
+      { id: "t1", role: "tool" as const, toolCallId: "tc1", content: ragPayload, timestamp: 3 },
+    ];
+    const { user } = renderWithProviders(<ChatPanel initialMessages={msgs} />);
+    await user.click(screen.getByRole("button", { name: /^\[1\] Fonte:/ }));
+    const dialog = await screen.findByRole("dialog", { name: /Fonte \[1\]: edital\.pdf/ });
+    expect(dialog.textContent).toContain("Inscrições até dia 18.");
+    expect(dialog.textContent).toContain("Relevância: 91%");
+    expect(dialog.textContent).not.toContain("token=sec");
+  });
+
   it("permite interromper stream com Parar mantendo resposta parcial e redige segredos em erros", async () => {
     setMediaQuery("(prefers-reduced-motion: reduce)", true);
     server.use(

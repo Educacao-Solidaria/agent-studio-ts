@@ -2,6 +2,7 @@ import { Fragment, type ReactNode, useEffect, useRef, useState, useSyncExternalS
 import { cn } from "../lib/cn.ts";
 import { CodeBlock } from "./code-block.tsx";
 import { splitFences } from "./fences.ts";
+import { type RagCitation, renderCitedSegment } from "./rag-citations.tsx";
 
 const REDUCED_QUERY = "(prefers-reduced-motion: reduce)";
 
@@ -107,8 +108,16 @@ export function useTypewriter(
 const SAFE_URL = /^(?:https?:\/\/|\/(?!\/))/i;
 const INLINE_TOKEN = /(`[^`\n]+`|\*\*[^*\n]+\*\*|\*[^*\n]+\*|\[[^\]\n]+\]\([^)\s]+\))/g;
 
-/** Renderiza spans inline (código, negrito, itálico, links seguros) sem HTML bruto nem XSS. */
-export function renderInlineMarkdown(text: string): ReactNode[] {
+export type CitationRenderOptions = {
+  citations?: readonly RagCitation[];
+  onCitationClick?: (citation: RagCitation) => void;
+};
+
+/** Renderiza spans inline (código, negrito, itálico, links seguros e citações RAG) sem XSS. */
+export function renderInlineMarkdown(
+  text: string,
+  citationOpts?: CitationRenderOptions,
+): ReactNode[] {
   const nodes: ReactNode[] = [];
   let offset = 0;
   for (const part of text.split(INLINE_TOKEN)) {
@@ -150,9 +159,13 @@ export function renderInlineMarkdown(text: string): ReactNode[] {
         nodes.push(<Fragment key={`${key}-u`}>{label}</Fragment>);
         continue;
       }
-      nodes.push(<Fragment key={`${key}-t`}>{part}</Fragment>);
+      nodes.push(
+        renderCitedSegment(part, key, citationOpts?.citations, citationOpts?.onCitationClick),
+      );
     } else {
-      nodes.push(<Fragment key={`${key}-t`}>{part}</Fragment>);
+      nodes.push(
+        renderCitedSegment(part, key, citationOpts?.citations, citationOpts?.onCitationClick),
+      );
     }
   }
   return nodes;
@@ -160,6 +173,8 @@ export function renderInlineMarkdown(text: string): ReactNode[] {
 
 export type StreamingTextProps = UseTypewriterOptions & {
   text: string;
+  citations?: readonly RagCitation[];
+  onCitationClick?: (citation: RagCitation) => void;
   className?: string;
   /** Rótulo opcional da região de texto para leitores de tela. */
   "aria-label"?: string;
@@ -175,6 +190,8 @@ export function StreamingText({
   streaming = false,
   charsPerSecond,
   instant,
+  citations,
+  onCitationClick,
   className,
   "aria-label": ariaLabel,
 }: StreamingTextProps) {
@@ -210,7 +227,7 @@ export function StreamingText({
       const isLast = isLastSegment && pIdx === paragraphs.length - 1;
       return (
         <p key={`${key}-p`} className="whitespace-pre-wrap">
-          {renderInlineMarkdown(para)}
+          {renderInlineMarkdown(para, { citations, onCitationClick })}
           {isLast && cursor}
         </p>
       );

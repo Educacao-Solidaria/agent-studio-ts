@@ -11,6 +11,12 @@ import { CompletionSoundToggle, useCompletionSound } from "./completion-sound.ts
 import { ExportChat } from "./export-chat.tsx";
 import type { ModelPricing } from "./model-pricing.ts";
 import { type ModelOption, ModelSelector } from "./model-selector.tsx";
+import {
+  citationsForTurn,
+  type RagCitation,
+  RagCitationDialog,
+  RagCitationList,
+} from "./rag-citations.tsx";
 import type { SSEOptions } from "./sse-reader.ts";
 import { StopButton, useStreamControl } from "./stream-control.tsx";
 import { StreamingText } from "./streaming-text.tsx";
@@ -28,6 +34,8 @@ export type ChatPanelProps = {
   models?: readonly ModelOption[];
   /** Notifica troca de modelo no seletor. */
   onModelChange?: (model: string) => void;
+  /** Citações RAG opcionais para exibição inline e modal de detalhes. */
+  citations?: readonly RagCitation[];
   /** Histórico inicial (útil para restauração de sessão ou stories). */
   initialMessages?: readonly ChatMessage[];
   /** Cabeçalhos adicionais encaminhados no pedido SSE. */
@@ -72,6 +80,7 @@ export function ChatPanel({
   model = "openrouter/mock-model",
   models,
   onModelChange,
+  citations,
   initialMessages = [],
   headers,
   sseOptions,
@@ -83,6 +92,7 @@ export function ChatPanel({
   const headingId = useId();
   const [selectedModel, setSelectedModel] = useState(model);
   const [selectedPricing, setSelectedPricing] = useState<ModelPricing>();
+  const [activeCitation, setActiveCitation] = useState<RagCitation | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>(() => [...initialMessages]);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(() =>
@@ -217,6 +227,7 @@ export function ChatPanel({
     setMessages([]);
     setUsage(undefined);
     setError(null);
+    setActiveCitation(null);
   };
 
   const toolResults = indexToolResults(messages);
@@ -283,6 +294,12 @@ export function ChatPanel({
           {(item) => {
             const isUser = item.role === "user";
             const isLive = stream.streaming && item.id === activeId;
+            const msgIndex = !isUser && item.role !== "tool" ? messages.indexOf(item) : -1;
+            const msgCitations = citations?.length
+              ? citations
+              : msgIndex >= 0
+                ? citationsForTurn(messages, msgIndex)
+                : [];
             return (
               <article
                 aria-label={isUser ? "Mensagem do usuário" : "Resposta do agente"}
@@ -323,7 +340,12 @@ export function ChatPanel({
                           text={item.content}
                           streaming={isLive}
                           instant={!typewriter || !isLive}
+                          citations={msgCitations}
+                          onCitationClick={setActiveCitation}
                         />
+                      )}
+                      {!isLive && msgCitations.length > 0 && (
+                        <RagCitationList citations={msgCitations} onSelect={setActiveCitation} />
                       )}
                     </div>
                   )}
@@ -377,6 +399,8 @@ export function ChatPanel({
           )}
         </form>
       </footer>
+
+      <RagCitationDialog citation={activeCitation} onClose={() => setActiveCitation(null)} />
     </section>
   );
 }
