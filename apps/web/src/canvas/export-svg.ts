@@ -11,6 +11,7 @@ import type { NodeExecutionState } from "./domain.ts";
 import { NODE_LABELS, STATE_COLORS, type StudioFlowEdge, type StudioFlowNode } from "./flow.ts";
 import { isTransmitting } from "./flow-edge.tsx";
 import type { StatusStore } from "./node-status.ts";
+import { getSubgraphDefinition } from "./subgraphs.ts";
 
 type Point = { x: number; y: number };
 type States = [from: NodeExecutionState, to: NodeExecutionState];
@@ -55,7 +56,7 @@ export function sceneOf(flow: Flow, statuses: StatusStore | null): Scene {
     const height = node.measured.height ?? FALLBACK_SIZE.height;
     return {
       box: { x, y, width, height },
-      label: node.type ? NODE_LABELS[node.type] : "",
+      label: getSubgraphDefinition(node)?.name ?? (node.type ? NODE_LABELS[node.type] : ""),
       state: stateOf(node),
       ports: [...(handles?.source ?? []), ...(handles?.target ?? [])].map((handle) => ({
         ...handle,

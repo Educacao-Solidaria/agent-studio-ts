@@ -177,11 +177,14 @@ export type CanvasToolbarProps = Pick<TemplatePickerProps, "opening"> & {
   redo: () => void;
   canUndo: boolean;
   canRedo: boolean;
+  canGroup?: boolean;
+  onGroup?: () => void;
+  groupError?: string | null;
 };
 
 /** Ferramentas no canto do canvas: o que o teclado faz, também ao alcance do mouse e do toque. */
 export function CanvasToolbar(props: CanvasToolbarProps) {
-  const { onAddNode, undo, redo, canUndo, canRedo, opening } = props;
+  const { onAddNode, undo, redo, canUndo, canRedo, opening, canGroup, onGroup, groupError } = props;
   return (
     <Panel position="top-left">
       {/* fieldset: o grupo nativo (papel "group"), com nome para o leitor de tela. */}
@@ -199,10 +202,21 @@ export function CanvasToolbar(props: CanvasToolbarProps) {
         </Button>
         <Tool id="undo" icon="undo" onClick={undo} disabled={!canUndo} />
         <Tool id="redo" icon="redo" onClick={redo} disabled={!canRedo} />
+        {canGroup && onGroup && (
+          <Button variant="secondary" size="sm" className="h-8 px-2.5" onClick={onGroup}>
+            <Icon name="layout" />
+            Agrupar
+          </Button>
+        )}
         <TemplatePicker opening={opening} />
         <OrganizeButton />
         <ExportButton />
         <ShortcutList />
+        {groupError && (
+          <p role="alert" className="self-center text-danger text-sm">
+            {groupError}
+          </p>
+        )}
       </fieldset>
     </Panel>
   );

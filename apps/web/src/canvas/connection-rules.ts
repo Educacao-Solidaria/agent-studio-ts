@@ -10,7 +10,7 @@ export type Link = {
 };
 
 export type GraphView = {
-  nodes: ReadonlyArray<{ id: string; type?: string }>;
+  nodes: ReadonlyArray<{ id: string; type?: string; data?: unknown }>;
   edges: ReadonlyArray<Link>;
 };
 
@@ -56,10 +56,16 @@ function reaches(edges: GraphView["edges"], from: string, to: string) {
  * (o destino já alcança a origem, e o grafo de execução tem de ser um DAG). Puro: é o que o
  * `isValidConnection` do canvas consulta, e se testa sem React.
  */
-export function refuseConnection(link: Link, graph: GraphView): Refusal | null {
+export function refuseConnection(
+  link: Link,
+  graph: GraphView,
+  resolvePorts?: (node: GraphView["nodes"][number]) => NodePorts,
+): Refusal | null {
   if (link.source === link.target) return { reason: "self" };
   const portsOf = (id: string) => {
-    const type = graph.nodes.find((node) => node.id === id)?.type;
+    const node = graph.nodes.find((item) => item.id === id);
+    if (node && resolvePorts) return resolvePorts(node);
+    const type = node?.type;
     // hasOwn: um tipo vindo de fora como "constructor" não pode achar o protótipo do objeto.
     return type && Object.hasOwn(NODE_PORTS, type) ? NODE_PORTS[type as NodeType] : NO_PORTS;
   };

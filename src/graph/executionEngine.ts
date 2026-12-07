@@ -228,7 +228,10 @@ export class GraphExecutionEngine {
       const upstreamOutputs = Object.fromEntries(deps.map((depId) => [depId, outputs[depId]]));
       const inputs: Record<string, unknown> = { ...(options.initialInputs ?? {}), ...upstreamOutputs };
       for (const edge of edgesByTarget.get(id) ?? []) {
-        if (edge.targetHandle && Object.hasOwn(outputs, edge.source)) inputs[edge.targetHandle] = outputs[edge.source];
+        if (!edge.targetHandle || !Object.hasOwn(outputs, edge.source)) continue;
+        const srcOut = outputs[edge.source];
+        const isPortMap = srcOut !== null && typeof srcOut === 'object' && Reflect.get(srcOut, Symbol.for('agent-studio.portOutputs')) === true;
+        inputs[edge.targetHandle] = isPortMap && edge.sourceHandle && Object.hasOwn(srcOut, edge.sourceHandle) ? (srcOut as Record<string, unknown>)[edge.sourceHandle] : srcOut;
       }
 
       const task = (async () => {

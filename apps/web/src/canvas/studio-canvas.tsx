@@ -22,7 +22,7 @@ import {
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "../lib/cn.ts";
 import { CanvasToolbar } from "./canvas-toolbar.tsx";
-import { refusalMessage, refuseConnection } from "./connection-rules.ts";
+import { refusalMessage } from "./connection-rules.ts";
 import type { StudioEdge, StudioNode } from "./domain.ts";
 import {
   edgeAriaLabel,
@@ -44,6 +44,12 @@ import {
 import { nodeTypes } from "./node-types.ts";
 import { duplicateSelection, selectAll } from "./selection.ts";
 import { keyHint, SHORTCUTS, useShortcuts } from "./shortcuts.ts";
+import {
+  expandCanvasSubgraph,
+  getSubgraphDefinition,
+  groupCanvasSelection,
+  refuseSubgraphConnection,
+} from "./subgraphs.ts";
 import { useFlowHistory } from "./use-flow-history.ts";
 
 /** Zoom de 10% (um fluxo grande inteiro na tela) a 200% (ler o detalhe de um nó). */
@@ -132,7 +138,7 @@ function refusalNow({ connection, nodes, edges }: ReactFlowState): string {
     target: into.nodeId,
     targetHandle: into.id,
   };
-  const refusal = refuseConnection(link, { nodes, edges });
+  const refusal = refuseSubgraphConnection(link, nodes, edges);
   return refusal ? refusalMessage(refusal) : "";
 }
 
@@ -215,8 +221,38 @@ export function StudioCanvas({
     graph.current = { nodes, edges };
   });
   const isValidConnection = useCallback(
-    (link: Edge | Connection) => refuseConnection(link, graph.current) === null,
+    (link: Edge | Connection) =>
+      refuseSubgraphConnection(link, graph.current.nodes, graph.current.edges) === null,
     [],
+  );
+  const [groupError, setGroupError] = useState<string | null>(null);
+  const handleNodesChange: typeof onNodesChange = useCallback(
+    (changes) => {
+      if (changes.some((c) => c.type === "select" || c.type === "remove")) setGroupError(null);
+      onNodesChange(changes);
+    },
+    [onNodesChange],
+  );
+  const applyGraph = useCallback(
+    (next: { nodes: typeof nodes; edges: typeof edges }) => {
+      setGroupError(null);
+      setNodes(next.nodes);
+      setEdges(next.edges);
+    },
+    [setNodes, setEdges],
+  );
+  const groupSelected = useCallback(() => {
+    const { nodes: curNodes, edges: curEdges } = graph.current;
+    const count = curNodes.filter((n) => n.type === "custom" && getSubgraphDefinition(n)).length;
+    try {
+      applyGraph(groupCanvasSelection(curNodes, curEdges, { name: `Subgrafo ${count + 1}` }));
+    } catch (err) {
+      setGroupError(err instanceof Error ? err.message : "Não foi possível agrupar.");
+    }
+  }, [applyGraph]);
+  const expandModule = useCallback(
+    (id: string) => applyGraph(expandCanvasSubgraph(graph.current.nodes, graph.current.edges, id)),
+    [applyGraph],
   );
   const selected = nodes.filter((node) => node.selected);
   const editing = selected.length === 1 ? selected[0] : undefined; // um nó por vez
@@ -254,7 +290,7 @@ export function StudioCanvas({
           nodeTypes={nodeTypes}
           edgeTypes={EDGE_TYPES}
           defaultEdgeOptions={DEFAULT_EDGE}
-          onNodesChange={onNodesChange}
+          onNodesChange={handleNodesChange}
           onEdgesChange={onEdgesChange}
           onConnect={onConnect}
           isValidConnection={isValidConnection}
@@ -274,11 +310,20 @@ export function StudioCanvas({
         >
           <Background variant={BackgroundVariant.Dots} gap={16} />
           <CanvasNavigation />
-          <Toolbar onAddNode={openPaletteAtCenter} opening={opening} {...history} />
+          <Toolbar
+            {...{ onAddNode: openPaletteAtCenter, opening, onGroup: groupSelected, groupError }}
+            canGroup={selected.length >= 2}
+            {...history}
+          />
           <Palette at={insertAt} onClose={closePalette} />
           <ConnectionFeedback />
         </ReactFlow>
-        <Drawer node={editing} onSave={saveConfig} onClose={closeDrawer} />
+        <Drawer
+          node={editing}
+          onSave={saveConfig}
+          onClose={closeDrawer}
+          onExpandSubgraph={expandModule}
+        />
       </div>
     </StatusProvider>
   );
