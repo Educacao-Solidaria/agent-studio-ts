@@ -28,6 +28,24 @@ test('GatewayNodeConfigSchema: rejeita temperatura fora dos limites [0, 2]', () 
   });
 });
 
+test('GatewayNodeConfigSchema: valida maxTokens inteiro positivo e apiKeyRef nao vazia', () => {
+  const parsed = GatewayNodeConfigSchema.parse({
+    model: 'openrouter/auto',
+    maxTokens: 2048,
+    apiKeyRef: 'cofre/openrouter',
+  });
+  assert.equal(parsed.maxTokens, 2048);
+  assert.equal(parsed.apiKeyRef, 'cofre/openrouter');
+
+  for (const invalid of [
+    { model: 'openrouter/auto', maxTokens: 0 },
+    { model: 'openrouter/auto', maxTokens: 12.5 },
+    { model: 'openrouter/auto', apiKeyRef: '' },
+  ]) {
+    assert.throws(() => GatewayNodeConfigSchema.parse(invalid));
+  }
+});
+
 test('CacheNodeConfigSchema: valida politicas de eviction e threshold', () => {
   const parsed = CacheNodeConfigSchema.parse({
     similarityThreshold: 0.9,

@@ -32,11 +32,13 @@ const FORM_BY_TYPE = {
   gateway: [
     { key: "model", label: "Modelo", kind: "text", required: true },
     { key: "temperature", label: "Temperatura", kind: "number", min: 0, max: 2 },
+    { key: "maxTokens", label: "Máximo de tokens", kind: "number", min: 1, step: 1 },
     { key: "topP", label: "Top-p", kind: "number", min: 0, max: 1 },
     { key: "fallbackModels", label: "Modelos de reserva (separados por vírgula)", kind: "list" },
     { key: "stream", label: "Resposta em streaming", kind: "checkbox", default: true },
     { key: "systemPrompt", label: "Prompt de sistema", kind: "textarea" },
     { key: "timeoutMs", label: "Tempo limite (ms)", kind: "number", min: 1 },
+    { key: "apiKeyRef", label: "Chave de API (referência)", kind: "text" },
   ] satisfies Field<GatewayNodeConfig>[],
   cache: [
     { key: "similarityThreshold", label: "Limiar de similaridade", kind: "number", min: 0, max: 1 },
