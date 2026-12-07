@@ -70,19 +70,29 @@ test('CacheNodeConfigSchema: valida politicas de eviction, threshold e bypass', 
   });
 });
 
-test('RagNodeConfigSchema: valida colecao e modos de busca', () => {
+test('RagNodeConfigSchema: valida colecoes, modos de busca e constante RRF', () => {
   const parsed = RagNodeConfigSchema.parse({
     collectionName: 'kb-solidaria',
+    collections: ['legislacao-fies'],
     searchMode: 'hybrid',
   });
 
   assert.equal(parsed.collectionName, 'kb-solidaria');
+  assert.deepEqual(parsed.collections, ['legislacao-fies']);
   assert.equal(parsed.searchMode, 'hybrid');
   assert.equal(parsed.topK, 5);
+  assert.equal(parsed.rrfK, 60);
+  assert.equal(RagNodeConfigSchema.parse({ collectionName: 'kb', rrfK: 40 }).rrfK, 40);
 
   assert.throws(() => {
     RagNodeConfigSchema.parse({
       collectionName: '',
+    });
+  });
+  assert.throws(() => {
+    RagNodeConfigSchema.parse({
+      collectionName: 'kb',
+      rrfK: 0,
     });
   });
 });

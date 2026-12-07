@@ -39,9 +39,11 @@ export const CacheNodeConfigSchema = z.object({
 
 export const RagNodeConfigSchema = z.object({
   collectionName: z.string().min(1, 'Nome da colecao eh obrigatorio'),
+  collections: z.array(z.string().min(1)).default([]),
   topK: z.number().int().positive().max(100).default(5),
   minScore: z.number().min(0).max(1).default(0.7),
   searchMode: z.enum(['dense', 'sparse', 'hybrid']).default('hybrid'),
+  rrfK: z.number().int().positive().default(60),
   rerank: z.boolean().default(true),
   rerankTopN: z.number().int().positive().optional(),
 });

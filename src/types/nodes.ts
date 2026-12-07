@@ -24,9 +24,11 @@ export interface CacheNodeConfig {
 
 export interface RagNodeConfig {
   collectionName: string;
+  collections?: string[];
   topK: number;
   minScore: number;
   searchMode: 'dense' | 'sparse' | 'hybrid';
+  rrfK?: number;
   rerank: boolean;
   rerankTopN?: number;
 }

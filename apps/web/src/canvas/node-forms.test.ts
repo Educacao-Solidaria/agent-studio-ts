@@ -103,6 +103,19 @@ describe("rascunho", () => {
       evictPolicy: "lfu",
       bypass: true,
     });
+
+    const rag = formFor("rag");
+    const ragDraft = toDraft(
+      { collectionName: "docs", collections: ["faq", "guia"], rrfK: 60 },
+      rag,
+    );
+    expect(ragDraft.collections).toBe("faq, guia");
+    expect(fromDraft({ ...ragDraft, rrfK: "45", topK: "12" }, rag)).toMatchObject({
+      collectionName: "docs",
+      collections: ["faq", "guia"],
+      rrfK: 45,
+      topK: 12,
+    });
   });
 
   it("tipo sem config no contrato ou desconhecido não tem formulário", () => {
