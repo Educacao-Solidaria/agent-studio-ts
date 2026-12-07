@@ -8,3 +8,4 @@ export * from './state/stateMachine.ts';
 export * from './graph/executionGraph.ts';
 export * from './graph/executionEngine.ts';
 export * from './graph/subgraphs.ts';
+export * from './graph/pipelineLinter.ts';

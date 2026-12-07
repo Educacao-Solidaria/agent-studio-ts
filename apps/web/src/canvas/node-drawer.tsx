@@ -8,6 +8,7 @@ import { Textarea } from "../components/ui/textarea.tsx";
 import { cn } from "../lib/cn.ts";
 import { NODE_LABELS, type StudioFlowNode } from "./flow.ts";
 import { type Draft, type Field, formFor, fromDraft, toDraft } from "./node-forms.ts";
+import type { PipelineLintDiagnostic } from "./pipeline-linter.ts";
 import { PromptTemplateEditor } from "./prompt-editor.tsx";
 import { getSubgraphDefinition } from "./subgraphs.ts";
 
@@ -95,6 +96,7 @@ export type NodeDrawerProps = {
   onSave: (id: string, config: Record<string, unknown>) => void;
   onClose: (id: string) => void;
   onExpandSubgraph?: (id: string) => void;
+  lintIssues?: readonly PipelineLintDiagnostic[];
 };
 
 /** Comparação do memo do painel: ele só lê id, tipo e config do nó; posição e medida não contam. */
@@ -102,6 +104,7 @@ export const sameDrawerProps = (a: NodeDrawerProps, b: NodeDrawerProps) =>
   a.onSave === b.onSave &&
   a.onClose === b.onClose &&
   a.onExpandSubgraph === b.onExpandSubgraph &&
+  a.lintIssues === b.lintIssues &&
   a.node?.id === b.node?.id &&
   a.node?.type === b.node?.type &&
   a.node?.data.config === b.node?.data.config;
@@ -113,7 +116,13 @@ export const sameDrawerProps = (a: NodeDrawerProps, b: NodeDrawerProps) =>
  * e grava na config) ou Descartar. Ao abrir, o foco vai para o título; Esc fecha. O rascunho é
  * da config em que foi digitado: trocada por fora (modelo com o mesmo id), ele não aparece.
  */
-export function NodeDrawer({ node, onSave, onClose, onExpandSubgraph }: NodeDrawerProps) {
+export function NodeDrawer({
+  node,
+  onSave,
+  onClose,
+  onExpandSubgraph,
+  lintIssues,
+}: NodeDrawerProps) {
   const [drafts, setDrafts] = useState<Record<string, { base: unknown; draft: Draft }>>({});
   const titleId = useId();
   const title = useRef<HTMLHeadingElement>(null);
@@ -164,6 +173,18 @@ export function NodeDrawer({ node, onSave, onClose, onExpandSubgraph }: NodeDraw
           <Icon name="close" />
         </Button>
       </div>
+      {lintIssues && lintIssues.length > 0 && (
+        <ul aria-label="Avisos do nó" className="grid gap-1 rounded border p-2 text-xs">
+          {lintIssues.map((d, i) => (
+            <li key={`${d.code}-${d.portId ?? i}`} className="flex items-start gap-1.5">
+              <Badge variant={d.severity === "error" ? "danger" : "warning"}>
+                {d.severity === "error" ? "Erro" : "Aviso"}
+              </Badge>
+              <span>{d.message}</span>
+            </li>
+          ))}
+        </ul>
+      )}
       {subgraph ? (
         <div className="nokey grid gap-2 text-sm">
           {subgraph.description && <p className="text-muted-foreground">{subgraph.description}</p>}
