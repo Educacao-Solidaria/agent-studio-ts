@@ -13,6 +13,7 @@ import type { SSEOptions } from "./sse-reader.ts";
 import { StopButton, useStreamControl } from "./stream-control.tsx";
 import { StreamingText } from "./streaming-text.tsx";
 import { type StreamUsage, TokenCounter } from "./token-counter.tsx";
+import { indexToolResults, ToolCallCard, ToolCallCards } from "./tool-call-card.tsx";
 import { TtftIndicator, useTtft } from "./ttft.tsx";
 import { VirtualMessages } from "./virtual-messages.tsx";
 
@@ -121,7 +122,12 @@ export function ChatPanel({
     const body = JSON.stringify({
       model,
       stream: true,
-      messages: history.map((m) => ({ role: m.role, content: m.content })),
+      messages: history.map((m) => ({
+        role: m.role,
+        content: m.content,
+        ...(m.toolCalls?.length ? { tool_calls: m.toolCalls } : {}),
+        ...(m.toolCallId ? { tool_call_id: m.toolCallId } : {}),
+      })),
     });
     const reqHeaders = { "Content-Type": "application/json", ...headers };
 
@@ -198,6 +204,13 @@ export function ChatPanel({
     setError(null);
   };
 
+  const toolResults = indexToolResults(messages);
+  const linkedToolIds = new Set(
+    messages.flatMap((m) => (m.toolCalls ?? []).filter(Boolean).map((tc) => tc.id)),
+  );
+  const visibleMessages = messages.filter(
+    (m) => !(m.role === "tool" && m.toolCallId && linkedToolIds.has(m.toolCallId)),
+  );
   const lastUser = [...messages].reverse().find((m) => m.role === "user")?.content ?? "";
   const lastAssistant = [...messages].reverse().find((m) => m.role === "assistant")?.content ?? "";
 
@@ -230,7 +243,7 @@ export function ChatPanel({
         </div>
       </header>
 
-      {messages.length === 0 ? (
+      {visibleMessages.length === 0 ? (
         <div className="flex min-h-0 flex-1 items-center justify-center p-6">
           <p className="text-center text-muted-foreground text-sm">
             Envie uma mensagem para testar o fluxo conectado ao gateway.
@@ -238,7 +251,7 @@ export function ChatPanel({
         </div>
       ) : (
         <VirtualMessages
-          items={messages}
+          items={visibleMessages}
           getKey={(m) => m.id}
           label="Histórico de mensagens"
           className="min-h-0 flex-1 px-4 py-3"
@@ -261,6 +274,13 @@ export function ChatPanel({
                 >
                   {isUser ? (
                     <p className="whitespace-pre-wrap">{item.content}</p>
+                  ) : item.role === "tool" ? (
+                    <ToolCallCard
+                      id={item.toolCallId}
+                      name={item.toolCallId ?? "tool"}
+                      status="success"
+                      result={item.content}
+                    />
                   ) : (
                     <div className="grid gap-2">
                       <div className="flex items-center gap-2">
@@ -268,20 +288,19 @@ export function ChatPanel({
                         {item.metadata?.cached && <Badge variant="success">Cache</Badge>}
                       </div>
                       {item.toolCalls && item.toolCalls.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5">
-                          {item.toolCalls.map((tc) => (
-                            <Badge key={tc.id} variant="primary" className="gap-1">
-                              <Icon name="tool" size={12} />
-                              {tc.function.name}
-                            </Badge>
-                          ))}
-                        </div>
+                        <ToolCallCards
+                          toolCalls={item.toolCalls}
+                          results={toolResults}
+                          streaming={isLive}
+                        />
                       )}
-                      <StreamingText
-                        text={item.content}
-                        streaming={isLive}
-                        instant={!typewriter || !isLive}
-                      />
+                      {(item.content || isLive || !item.toolCalls?.length) && (
+                        <StreamingText
+                          text={item.content}
+                          streaming={isLive}
+                          instant={!typewriter || !isLive}
+                        />
+                      )}
                     </div>
                   )}
                 </div>

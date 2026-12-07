@@ -19,6 +19,13 @@ const HISTORY: ChatMessage[] = [
     ],
     metadata: { model: "openrouter/mock-model", cached: true, ttftMs: 140, totalTokens: 48 },
   },
+  {
+    id: "m3",
+    role: "tool",
+    toolCallId: "tc1",
+    content: '{"total_found":1,"hits":["doc-cache-1"]}',
+    timestamp: 1_700_000_002_100,
+  },
 ];
 
 const meta = {

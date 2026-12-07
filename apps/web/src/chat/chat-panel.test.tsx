@@ -54,6 +54,8 @@ describe("ChatPanel", () => {
     await waitFor(() => expect(screen.getByText("aluno").tagName).toBe("STRONG"));
     expect(screen.getByText("rag_search")).toBeDefined();
     expect(screen.getByText("Cache")).toBeDefined();
+    await user.click(screen.getByRole("button", { name: /rag_search/ }));
+    expect(screen.getByText(/"q": "fies"/)).toBeDefined();
     expect(seenBodies).toEqual([
       {
         model: "gpt-4o-mini",
@@ -66,6 +68,34 @@ describe("ChatPanel", () => {
     // Limpa o histórico e volta para o estado vazio.
     await user.click(screen.getByRole("button", { name: "Limpar" }));
     expect(screen.getByText(/Envie uma mensagem/)).toBeDefined();
+  });
+
+  it("acopla retorno role=tool no cartão expansível sem duplicar bolha no histórico", async () => {
+    const tc = {
+      id: "tc1",
+      type: "function" as const,
+      function: { name: "rag_search", arguments: '{"q":"prouni"}' },
+    };
+    const msgs = [
+      {
+        id: "a1",
+        role: "assistant" as const,
+        content: "Consultando.",
+        timestamp: 1,
+        toolCalls: [tc],
+      },
+      {
+        id: "t1",
+        role: "tool" as const,
+        toolCallId: "tc1",
+        content: '{"hits":["edital-prouni"]}',
+        timestamp: 2,
+      },
+    ];
+    const { user } = renderWithProviders(<ChatPanel initialMessages={msgs} />);
+    expect(screen.getAllByRole("article", { name: "Resposta do agente" })).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: /rag_search/ }));
+    expect(screen.getByText(/"edital-prouni"/)).toBeDefined();
   });
 
   it("permite interromper stream com Parar mantendo resposta parcial e redige segredos em erros", async () => {
