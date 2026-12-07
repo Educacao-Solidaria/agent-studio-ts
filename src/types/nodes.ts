@@ -5,11 +5,13 @@
 export interface GatewayNodeConfig {
   model: string;
   temperature: number;
+  maxTokens?: number;
   topP?: number;
   fallbackModels: string[];
   stream: boolean;
   systemPrompt?: string;
   timeoutMs: number;
+  apiKeyRef?: string;
 }
 
 export interface CacheNodeConfig {

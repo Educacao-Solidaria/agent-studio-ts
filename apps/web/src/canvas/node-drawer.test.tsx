@@ -12,8 +12,13 @@ const nodes: StudioNode[] = [
     type: "gateway",
     position: { x: 0, y: 0 },
     state: "idle",
-    // `apiKeyRef` não está no formulário: salvar não pode apagá-la.
-    data: { model: "openrouter/mock-model", temperature: 0.5, apiKeyRef: "cofre/openrouter" },
+    // `extraMeta` não está no formulário: salvar não pode apagá-la.
+    data: {
+      model: "openrouter/mock-model",
+      temperature: 0.5,
+      apiKeyRef: "cofre/openrouter",
+      extraMeta: "preservado",
+    },
   },
   { id: "c", type: "cache", position: { x: 300, y: 0 }, state: "idle", data: {} },
   { id: "x", type: "custom", position: { x: 600, y: 0 }, state: "idle", data: {} },
@@ -39,6 +44,10 @@ describe("NodeDrawer", () => {
 
     expect(drawer.getByLabelText("Modelo")).toHaveProperty("value", "openrouter/mock-model");
     expect(drawer.getByLabelText("Temperatura")).toHaveProperty("value", "0.5");
+    expect(drawer.getByLabelText("Chave de API (referência)")).toHaveProperty(
+      "value",
+      "cofre/openrouter",
+    );
     expect(drawer.getByLabelText("Resposta em streaming")).toHaveProperty("checked", true);
     expect(document.activeElement).toBe(drawer.getByRole("heading", { name: "Gateway" }));
     act(() => drawer.getByRole("button", { name: "Fechar" }).focus());
@@ -54,6 +63,7 @@ describe("NodeDrawer", () => {
     const drawer = await open(user, "g", "Gateway");
     await user.clear(drawer.getByLabelText("Modelo"));
     await user.type(drawer.getByLabelText("Modelo"), "openai/gpt-x");
+    await user.type(drawer.getByLabelText("Máximo de tokens"), "1024");
     expect(drawer.getByText("Alterações não salvas")).toBeDefined();
 
     await user.click(drawer.getByRole("button", { name: "Salvar" }));
@@ -61,8 +71,10 @@ describe("NodeDrawer", () => {
     expect(config("g")).toMatchObject({
       model: "openai/gpt-x",
       temperature: 0.5,
+      maxTokens: 1024,
       stream: true,
       apiKeyRef: "cofre/openrouter",
+      extraMeta: "preservado",
     });
     expect(drawer.queryByText("Alterações não salvas")).toBeNull();
   });

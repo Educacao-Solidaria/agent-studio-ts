@@ -20,11 +20,13 @@ export const NodeExecutionStateSchema = z.enum([
 export const GatewayNodeConfigSchema = z.object({
   model: z.string().min(1, 'Nome do modelo eh obrigatorio'),
   temperature: z.number().min(0).max(2).default(0.7),
+  maxTokens: z.number().int().positive().optional(),
   topP: z.number().min(0).max(1).optional(),
   fallbackModels: z.array(z.string()).default([]),
   stream: z.boolean().default(true),
   systemPrompt: z.string().optional(),
   timeoutMs: z.number().positive().default(30000),
+  apiKeyRef: z.string().min(1).optional(),
 });
 
 export const CacheNodeConfigSchema = z.object({

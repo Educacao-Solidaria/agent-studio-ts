@@ -59,17 +59,35 @@ describe("contrato com os schemas zod do Luan", () => {
 describe("rascunho", () => {
   it("ida e volta: texto cru, lista por vírgula, vazio opcional some, booleano ausente pega o default", () => {
     const fields = formFor("gateway");
-    const draft = toDraft({ model: "m", temperature: 0, fallbackModels: ["a", "b"] }, fields);
+    const draft = toDraft(
+      { model: "m", temperature: 0, maxTokens: 2048, fallbackModels: ["a", "b"] },
+      fields,
+    );
     expect(draft).toMatchObject({
       temperature: "0",
+      maxTokens: "2048",
       topP: "",
       fallbackModels: "a, b",
       stream: true,
+      apiKeyRef: "",
     });
 
-    const edited = { ...draft, model: "  ", fallbackModels: " a, ,b ", stream: false };
+    const edited = {
+      ...draft,
+      model: "  ",
+      maxTokens: "4096",
+      fallbackModels: " a, ,b ",
+      stream: false,
+      apiKeyRef: "cofre/openrouter",
+    };
     const config = fromDraft(edited, fields);
-    expect(config).toMatchObject({ model: "  ", temperature: 0, fallbackModels: ["a", "b"] });
+    expect(config).toMatchObject({
+      model: "  ",
+      temperature: 0,
+      maxTokens: 4096,
+      fallbackModels: ["a", "b"],
+      apiKeyRef: "cofre/openrouter",
+    });
     expect(config).toHaveProperty("topP", undefined);
     expect(config.stream).toBe(false);
 
