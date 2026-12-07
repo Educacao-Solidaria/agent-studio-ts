@@ -8,11 +8,13 @@ import { Textarea } from "../components/ui/textarea.tsx";
 import { cn } from "../lib/cn.ts";
 import { NODE_LABELS, type StudioFlowNode } from "./flow.ts";
 import { type Draft, type Field, formFor, fromDraft, toDraft } from "./node-forms.ts";
+import { PromptTemplateEditor } from "./prompt-editor.tsx";
 
 type FieldInputProps = {
   field: Field;
   value: Draft[string] | undefined;
   onChange: (value: Draft[string]) => void;
+  onSyncVariables?: (variables: string[]) => void;
 };
 
 /** Caixa de marcar com rótulo; render function (não componente) para servir às duas formas. */
@@ -23,7 +25,7 @@ const check = (label: string, checked: boolean, set: (on: boolean) => void, requ
   </label>
 );
 
-function FieldInput({ field, value, onChange }: FieldInputProps) {
+function FieldInput({ field, value, onChange, onSyncVariables }: FieldInputProps) {
   const id = useId();
   if (field.kind === "checkbox") return check(field.label, value === true, onChange);
   if (field.kind === "options") {
@@ -50,6 +52,17 @@ function FieldInput({ field, value, onChange }: FieldInputProps) {
   };
   let control = <Input {...props} />;
   if (field.kind === "textarea") control = <Textarea {...props} />;
+  if (field.kind === "template") {
+    control = (
+      <PromptTemplateEditor
+        id={id}
+        required={field.required}
+        value={props.value}
+        onChange={onChange}
+        onSyncVariables={onSyncVariables}
+      />
+    );
+  }
   if (field.kind === "number") {
     control = (
       <Input {...props} type="number" min={field.min} max={field.max} step={field.step ?? "any"} />
@@ -153,7 +166,17 @@ export function NodeDrawer({ node, onSave, onClose }: NodeDrawerProps) {
         // nokey: Delete em botão daqui não apaga o nó; no título (foco ao abrir) segue apagando.
         <form onSubmit={submit} className="nokey grid gap-3">
           {fields.map((f) => (
-            <FieldInput key={f.key} field={f} value={draft[f.key]} onChange={change(f.key)} />
+            <FieldInput
+              key={f.key}
+              field={f}
+              value={draft[f.key]}
+              onChange={change(f.key)}
+              onSyncVariables={
+                node.type === "prompt" && f.key === "template"
+                  ? (vars) => change("variables")(vars.join(", "))
+                  : undefined
+              }
+            />
           ))}
           <div className="flex items-center gap-2">
             <Button type="submit" disabled={!dirty}>
