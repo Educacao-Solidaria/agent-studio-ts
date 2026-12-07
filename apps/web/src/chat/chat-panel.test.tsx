@@ -1,0 +1,110 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import { http } from "msw";
+import { describe, expect, it, vi } from "vitest";
+import { server } from "../mocks/node.ts";
+import { setMediaQuery } from "../test/browser-mocks.ts";
+import { renderWithProviders } from "../test/render.tsx";
+import { ChatPanel } from "./chat-panel.tsx";
+
+const GATEWAY_URL = "http://gateway.test/v1/chat/completions";
+const enc = new TextEncoder();
+
+function sseStream(events: string[], keepOpen = false) {
+  let push: (s: string) => void = () => {};
+  const body = new ReadableStream<Uint8Array>({
+    start(c) {
+      push = (s) => c.enqueue(enc.encode(s));
+      for (const e of events) push(e);
+      if (!keepOpen) c.close();
+    },
+  });
+  return {
+    response: new Response(body, { headers: { "Content-Type": "text/event-stream" } }),
+    push,
+  };
+}
+
+describe("ChatPanel", () => {
+  it("envia pergunta, consome SSE do gateway, renderiza StreamingText, tool calls e métricas", async () => {
+    setMediaQuery("(prefers-reduced-motion: reduce)", true);
+    const seenBodies: unknown[] = [];
+    server.use(
+      http.post(GATEWAY_URL, async ({ request }) => {
+        seenBodies.push(await request.json());
+        return sseStream([
+          'id: 1\nevent: chunk\ndata: {"id":"c1","model":"gpt-4o-mini","delta_content":"Olá **aluno**!","is_last":false}\n\n',
+          'id: 2\nevent: tool_call\ndata: {"index":0,"id":"tc1","name":"rag_search","arguments_delta":"{\\"q\\":\\"fies\\"}"}\n\n',
+          'id: 3\nevent: metadata\ndata: {"ttft_ms":120,"total_duration_ms":340,"prompt_tokens":14,"completion_tokens":8,"total_tokens":22,"cached":true,"model":"gpt-4o-mini"}\n\n',
+          'id: 4\nevent: done\ndata: {"finish_reason":"stop","total_tokens":22,"duration_ms":340}\n\n',
+        ]).response;
+      }),
+    );
+
+    const onMessagesChange = vi.fn();
+    const { user } = renderWithProviders(
+      <ChatPanel endpoint={GATEWAY_URL} model="gpt-4o-mini" onMessagesChange={onMessagesChange} />,
+    );
+    expect(screen.getByText(/Envie uma mensagem/)).toBeDefined();
+
+    const input = screen.getByLabelText("Mensagem para o agente");
+    await user.type(input, "Como funciona o FIES?");
+    await user.click(screen.getByRole("button", { name: "Enviar" }));
+
+    expect(await screen.findByText("Como funciona o FIES?")).toBeDefined();
+    await waitFor(() => expect(screen.getByText("aluno").tagName).toBe("STRONG"));
+    expect(screen.getByText("rag_search")).toBeDefined();
+    expect(screen.getByText("Cache")).toBeDefined();
+    expect(seenBodies).toEqual([
+      {
+        model: "gpt-4o-mini",
+        stream: true,
+        messages: [{ role: "user", content: "Como funciona o FIES?" }],
+      },
+    ]);
+    expect(onMessagesChange).toHaveBeenCalled();
+
+    // Limpa o histórico e volta para o estado vazio.
+    await user.click(screen.getByRole("button", { name: "Limpar" }));
+    expect(screen.getByText(/Envie uma mensagem/)).toBeDefined();
+  });
+
+  it("permite interromper stream com Parar mantendo resposta parcial e redige segredos em erros", async () => {
+    setMediaQuery("(prefers-reduced-motion: reduce)", true);
+    server.use(
+      http.post(
+        GATEWAY_URL,
+        () =>
+          sseStream(
+            [
+              'id: 1\nevent: chunk\ndata: {"id":"c1","model":"m","delta_content":"Parcial","is_last":false}\n\n',
+            ],
+            true,
+          ).response,
+      ),
+    );
+
+    const { user } = renderWithProviders(<ChatPanel endpoint={GATEWAY_URL} />);
+    await user.type(screen.getByLabelText("Mensagem para o agente"), "Teste{Enter}");
+    const stop = await screen.findByRole("button", { name: "Parar" });
+    await waitFor(() => expect(screen.getByText("Parcial")).toBeDefined());
+    await user.click(stop);
+    expect(screen.queryByRole("button", { name: "Parar" })).toBeNull();
+    expect(screen.getByText("Parcial")).toBeDefined();
+
+    // Erro do gateway contendo token sensível é sanitizado antes de renderizar no alerta.
+    server.use(
+      http.post(
+        GATEWAY_URL,
+        () =>
+          sseStream([
+            'id: 2\nevent: error\ndata: {"code":"AUTH","message":"Erro Bearer secretToken1234567890abcd","retryable":false}\n\n',
+          ]).response,
+      ),
+    );
+    await user.type(screen.getByLabelText("Mensagem para o agente"), "Outro{Enter}");
+    const alert = await screen.findByRole("alert");
+    expect(within(alert).getByText(/chave removida/)).toBeDefined();
+    expect(alert.textContent).not.toContain("secretToken1234567890abcd");
+    expect(screen.getAllByRole("article", { name: "Resposta do agente" })).toHaveLength(1);
+  });
+});
