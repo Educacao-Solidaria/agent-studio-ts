@@ -5,6 +5,7 @@ import { formatDuration, formatNumber } from "../../lib/format.ts";
 import type { RagNodeConfig } from "../domain.ts";
 import { NODE_LABELS, type StudioFlowNode } from "../flow.ts";
 import { nodeCardClass, PortHandle, StatusBadge } from "../node-chrome.tsx";
+import { NodeErrorNotice } from "../node-error.tsx";
 import { useLiveStatus } from "../node-status.ts";
 import { NODE_PORTS } from "../ports.ts";
 
@@ -125,7 +126,12 @@ export function RagNode({ id, data, selected }: RagNodeProps) {
             ` · +${summary.extraCollections} ${summary.extraCollections === 1 ? "coleção" : "coleções"}`}
         </span>
       </div>
-      {status.error && <p className="mt-1 text-danger text-xs">{status.error}</p>}
+      <NodeErrorNotice
+        nodeId={id}
+        nodeType="rag"
+        error={status.error}
+        errorStack={status.errorStack}
+      />
       {status.durationMs !== undefined && (
         <p className="mt-1 text-muted-foreground text-xs">{formatDuration(status.durationMs)}</p>
       )}
