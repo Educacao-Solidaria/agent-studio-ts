@@ -128,6 +128,7 @@ export function ChatPanel({
     const patchAssistant = (fn: (m: ChatMessage) => ChatMessage) =>
       setMessages((cur) => cur.map((m) => (m.id === assistantId ? fn(m) : m)));
 
+    let failed = false;
     try {
       const outcome = await stream.run(
         { url: endpoint, method: "POST", headers: reqHeaders, body },
@@ -155,12 +156,13 @@ export function ChatPanel({
               },
             }));
           } else if (ev.event === "error") {
+            failed = true;
             setError(safeText(ev.data.message));
           }
         },
         sseOptions,
       );
-      if (outcome === "stopped") measure.stop();
+      if (outcome === "stopped" || failed) measure.stop();
       else sound.notify(performance.now() - startedAt);
     } catch (err) {
       measure.stop();
@@ -168,6 +170,11 @@ export function ChatPanel({
         safeText(err instanceof Error ? err.message : "Falha na comunicação com o gateway."),
       );
     } finally {
+      setMessages((cur) =>
+        cur.filter(
+          (m) => m.id !== assistantId || m.content !== "" || (m.toolCalls?.length ?? 0) > 0,
+        ),
+      );
       setActiveId((cur) => (cur === assistantId ? null : cur));
     }
   };
@@ -263,7 +270,7 @@ export function ChatPanel({
                       {item.toolCalls && item.toolCalls.length > 0 && (
                         <div className="flex flex-wrap gap-1.5">
                           {item.toolCalls.map((tc) => (
-                            <Badge key={tc.id} variant="primary">
+                            <Badge key={tc.id} variant="primary" className="gap-1">
                               <Icon name="tool" size={12} />
                               {tc.function.name}
                             </Badge>
@@ -287,7 +294,7 @@ export function ChatPanel({
       {error && (
         <p
           role="alert"
-          className="mx-4 mb-2 rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-danger text-sm"
+          className="mx-4 mb-2 rounded-md border border-danger bg-surface px-3 py-2 text-danger text-sm"
         >
           {error}
         </p>

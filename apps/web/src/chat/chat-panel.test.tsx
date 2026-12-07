@@ -105,5 +105,6 @@ describe("ChatPanel", () => {
     const alert = await screen.findByRole("alert");
     expect(within(alert).getByText(/chave removida/)).toBeDefined();
     expect(alert.textContent).not.toContain("secretToken1234567890abcd");
+    expect(screen.getAllByRole("article", { name: "Resposta do agente" })).toHaveLength(1);
   });
 });

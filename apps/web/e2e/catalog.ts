@@ -16,6 +16,7 @@ type Catalog = { storyIds?: string[]; showStory(id: string): void };
 // sondagem, o import do Shiki): os testes esperam por ele, senão veriam só o estado inicial.
 // ponytail: lista à mão; story nova que muda por timer ou import entra aqui.
 const READY: Record<string, string> = {
+  "chat/chat-panel.stories.tsx › Conversation": "pre[data-lang] span[style]",
   "chat/code-block.stories.tsx › Highlighted": "pre[data-lang] span[style]",
   "components/offline-banner.stories.tsx › ServiceDown": "text=Serviço indisponível",
   "components/service-status.stories.tsx › CacheDown": 'text="Indisponível"',
