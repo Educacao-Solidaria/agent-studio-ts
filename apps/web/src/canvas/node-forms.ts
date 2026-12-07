@@ -26,7 +26,13 @@ export type Draft = Record<string, string | boolean | string[]>;
 
 const EVICT = { lru: "LRU", lfu: "LFU", fifo: "FIFO" };
 const SEARCH = { dense: "Densa", sparse: "Esparsa", hybrid: "Híbrida" };
-const KPIS = { relevance: "Relevância", latency: "Latência", accuracy: "Acurácia", cost: "Custo" };
+const KPIS = {
+  faithfulness: "Fidelidade",
+  relevance: "Relevância",
+  latency: "Latência",
+  accuracy: "Acurácia",
+  cost: "Custo",
+};
 
 const FORM_BY_TYPE = {
   gateway: [

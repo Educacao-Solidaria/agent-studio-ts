@@ -92,7 +92,11 @@ describe("rascunho", () => {
     expect(config.stream).toBe(false);
 
     const evals = formFor("eval");
-    const metrics = { metrics: ["latency", "cost"], minPassScore: 0.9, alertOnFailure: false };
+    const metrics = {
+      metrics: ["faithfulness", "relevance", "latency", "cost"],
+      minPassScore: 0.9,
+      alertOnFailure: false,
+    };
     expect(fromDraft(toDraft(metrics, evals), evals)).toEqual(metrics);
 
     const cache = formFor("cache");

@@ -38,8 +38,10 @@ export interface PromptNodeConfig {
   variables: string[];
 }
 
+export type EvalMetricKey = 'faithfulness' | 'relevance' | 'latency' | 'accuracy' | 'cost';
+
 export interface EvalNodeConfig {
-  metrics: Array<'relevance' | 'latency' | 'accuracy' | 'cost'>;
+  metrics: EvalMetricKey[];
   minPassScore: number;
   alertOnFailure: boolean;
 }

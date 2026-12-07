@@ -4,6 +4,7 @@ import {
   GatewayNodeConfigSchema,
   CacheNodeConfigSchema,
   RagNodeConfigSchema,
+  EvalNodeConfigSchema,
   PipelineGraphSchema,
   validatePipeline,
 } from '../src/validation/schemas.ts';
@@ -95,6 +96,25 @@ test('RagNodeConfigSchema: valida colecoes, modos de busca e constante RRF', () 
       rrfK: 0,
     });
   });
+});
+
+test('EvalNodeConfigSchema: valida metricas de fidelidade/relevancia, minPassScore e defaults', () => {
+  const parsed = EvalNodeConfigSchema.parse({
+    metrics: ['faithfulness', 'relevance'],
+  });
+
+  assert.deepEqual(parsed.metrics, ['faithfulness', 'relevance']);
+  assert.equal(parsed.minPassScore, 0.8);
+  assert.equal(parsed.alertOnFailure, true);
+
+  for (const invalid of [
+    { metrics: [] },
+    { metrics: ['desconhecida'] },
+    { metrics: ['faithfulness'], minPassScore: -0.1 },
+    { metrics: ['relevance'], minPassScore: 1.1 },
+  ]) {
+    assert.throws(() => EvalNodeConfigSchema.parse(invalid));
+  }
 });
 
 test('validatePipeline: valida grafo de nos valido', () => {

@@ -15,6 +15,7 @@ export type {
 } from "../../../../src/types/domain.ts";
 export type {
   CacheNodeConfig,
+  EvalMetricKey,
   EvalNodeConfig,
   GatewayNodeConfig,
   PromptNodeConfig,
