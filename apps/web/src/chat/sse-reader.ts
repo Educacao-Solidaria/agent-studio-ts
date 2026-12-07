@@ -19,7 +19,9 @@ export interface SSEOptions {
   baseDelayMs?: number; // base do backoff exponencial; o campo `retry:` do servidor a substitui
   maxDelayMs?: number;
   maxEventLength?: number; // teto, em caracteres, de uma linha e do `data` acumulado de um evento
+  requireLastEventId?: boolean; // true no chat (sem id duplicaria texto); false no SSE do MCP
   onRetry?: (retry: SSERetry) => void;
+  onOpen?: (reconnected: boolean) => void;
 }
 
 export type SSEErrorCode =
@@ -179,24 +181,40 @@ function sleep(ms: number, signal?: AbortSignal) {
   });
 }
 
-/**
- * Lê o stream SSE do gateway como eventos do contrato da raiz, reconectando sozinho: queda de
- * rede, stream que termina sem `done` e status 408/429/5xx voltam com `Last-Event-ID` (o ring
- * buffer do gateway reenvia o que faltou) e backoff com jitter. `done` e `error` encerram.
- * Abortar o `signal` ou sair do `for await` fecha a conexão — é o aviso de cancelamento ao
- * gateway — e encerra sem erro. Falha definitiva lança `SSEError`.
- */
-export async function* readSSE(
+/** Lê pedaços UTF-8 de um ReadableStream alimentando um parser SSE. */
+export async function* readSSEBody(
+  body: ReadableStream<Uint8Array>,
+  parser: ReturnType<typeof createSSEParser>,
+  signal?: AbortSignal,
+): AsyncGenerator<SSEMessage, void, undefined> {
+  const reader = body.getReader();
+  // Sem await: com o corpo clonado (MSW, service worker) o cancel só resolve quando todos os
+  // ramos cancelam. A leitura pendente volta na hora com done mesmo assim.
+  const cancel = () => void reader.cancel().catch(() => undefined);
+  signal?.addEventListener("abort", cancel, { once: true });
+  const decoder = new TextDecoder();
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      const text = done ? decoder.decode() : decoder.decode(value, { stream: true });
+      yield* parser.push(text);
+      if (done) break;
+    }
+  } finally {
+    signal?.removeEventListener("abort", cancel);
+  }
+}
+
+/** Stream SSE cru com reconexão (`Last-Event-ID`, `Retry-After` e backoff com jitter). */
+export async function* readSSEMessages(
   request: SSERequest,
   options: SSEOptions = {},
-): AsyncGenerator<SSEEvent, void, undefined> {
+): AsyncGenerator<SSEMessage, void, undefined> {
   const { signal, maxRetries = 5, baseDelayMs = 1000, maxDelayMs = 30_000 } = options;
+  const requireId = options.requireLastEventId !== false;
   let lastEventId = "";
   let retryMs: number | undefined;
-  let failures = 0;
-  let delivered = 0;
-  // Antes do primeiro pedido: sem o contrato não há como validar, e reconectar repetiria o pedido.
-  const schemas = await loadSchemas();
+  let [failures, delivered, opened] = [0, 0, false];
 
   while (!signal?.aborted) {
     const connection = new AbortController();
@@ -219,27 +237,14 @@ export async function* readSSE(
       } else if (type !== "text/event-stream" || !response.body) {
         throw new SSEError("bad_content_type", "a resposta do gateway não é text/event-stream");
       } else {
+        options.onOpen?.(opened);
+        opened = true;
         const parser = createSSEParser({ lastEventId, maxEventLength: options.maxEventLength });
-        const reader = response.body.getReader();
-        // Sem await: com o corpo clonado (MSW, service worker) o cancel só resolve quando todos os
-        // ramos cancelam. A leitura pendente volta na hora com done mesmo assim.
-        connection.signal.addEventListener("abort", () => {
-          reader.cancel().catch(() => undefined);
-        });
-        const decoder = new TextDecoder();
         try {
-          for (;;) {
-            const { done, value } = await reader.read();
-            const text = done ? decoder.decode() : decoder.decode(value, { stream: true });
-            for (const message of parser.push(text)) {
-              const event = toStudioEvent(message, schemas);
-              if (!event) continue;
-              failures = 0;
-              delivered++;
-              yield event;
-              if (event.event === "done" || event.event === "error") return;
-            }
-            if (done) break;
+          for await (const message of readSSEBody(response.body, parser, connection.signal)) {
+            failures = 0;
+            delivered++;
+            yield message;
           }
         } finally {
           lastEventId = parser.state.lastEventId;
@@ -257,7 +262,7 @@ export async function* readSSE(
     }
     if (signal?.aborted) return;
     // Sem id não há como retomar: reabrir repetiria o pedido (texto duplicado, custo em dobro).
-    if (delivered > 0 && !lastEventId) {
+    if (requireId && delivered > 0 && !lastEventId) {
       throw new SSEError("interrupted", "a conexão caiu sem id para retomar", { cause });
     }
     if (failures >= maxRetries) {
@@ -270,5 +275,26 @@ export async function* readSSE(
     failures++;
     options.onRetry?.({ attempt: failures, delayMs, lastEventId, cause });
     await sleep(delayMs, signal);
+  }
+}
+
+/**
+ * Lê o stream SSE do gateway como eventos do contrato da raiz, reconectando sozinho: queda de
+ * rede, stream que termina sem `done` e status 408/429/5xx voltam com `Last-Event-ID` (o ring
+ * buffer do gateway reenvia o que faltou) e backoff com jitter. `done` e `error` encerram.
+ * Abortar o `signal` ou sair do `for await` fecha a conexão — é o aviso de cancelamento ao
+ * gateway — e encerra sem erro. Falha definitiva lança `SSEError`.
+ */
+export async function* readSSE(
+  request: SSERequest,
+  options: SSEOptions = {},
+): AsyncGenerator<SSEEvent, void, undefined> {
+  // Antes do primeiro pedido: sem o contrato não há como validar, e reconectar repetiria o pedido.
+  const schemas = await loadSchemas();
+  for await (const message of readSSEMessages(request, options)) {
+    const event = toStudioEvent(message, schemas);
+    if (!event) continue;
+    yield event;
+    if (event.event === "done" || event.event === "error") return;
   }
 }
