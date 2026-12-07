@@ -2,6 +2,7 @@ import type { NodeProps } from "@xyflow/react";
 import { formatDuration } from "../lib/format.ts";
 import { NODE_LABELS, type StudioFlowNode } from "./flow.ts";
 import { nodeCardClass, PortHandle, STATES, StatusBadge } from "./node-chrome.tsx";
+import { NodeErrorNotice } from "./node-error.tsx";
 import { useLiveStatus } from "./node-status.ts";
 import { NODE_PORTS } from "./ports.ts";
 import { getSubgraphDefinition, portsForSubgraph } from "./subgraphs.ts";
@@ -32,7 +33,12 @@ export function DefaultNode({ id, type, data, selected }: NodeProps<StudioFlowNo
           Módulo · {subgraph.nodes.length} {subgraph.nodes.length === 1 ? "nó" : "nós"}
         </p>
       )}
-      {status.error && <p className="mt-1 max-w-56 text-danger text-xs">{status.error}</p>}
+      <NodeErrorNotice
+        nodeId={id}
+        nodeType={type}
+        error={status.error}
+        errorStack={status.errorStack}
+      />
       {status.durationMs !== undefined && (
         <p className="mt-1 text-muted-foreground text-xs">{formatDuration(status.durationMs)}</p>
       )}

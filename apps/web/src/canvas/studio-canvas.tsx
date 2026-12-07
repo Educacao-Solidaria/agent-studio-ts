@@ -37,6 +37,7 @@ import {
 import { FlowEdge } from "./flow-edge.tsx";
 import { LazyNodePalette } from "./lazy-dialogs.tsx";
 import { NodeDrawer, sameDrawerProps } from "./node-drawer.tsx";
+import { NodeErrorActionProvider } from "./node-error.tsx";
 import {
   createStatusStore,
   type ExecutionSource,
@@ -334,55 +335,62 @@ export function StudioCanvas({
     [setNodes],
   );
 
+  const resetNodeError = useMemo(
+    () => (execution?.transition ? (id: string) => void execution.transition?.(id, "idle") : null),
+    [execution],
+  );
+
   return (
     <StatusProvider value={statuses}>
-      <div ref={root} className={cn("flex size-full", className)}>
-        <ReactFlow
-          nodes={nodes}
-          edges={edges}
-          nodeTypes={nodeTypes}
-          edgeTypes={EDGE_TYPES}
-          defaultEdgeOptions={DEFAULT_EDGE}
-          onNodesChange={handleNodesChange}
-          onEdgesChange={onEdgesChange}
-          onConnect={onConnect}
-          isValidConnection={isValidConnection}
-          minZoom={MIN_ZOOM}
-          maxZoom={MAX_ZOOM}
-          fitView
-          fitViewOptions={FIT_VIEW}
-          deleteKeyCode={DELETE_KEYS}
-          panActivationKeyCode={PAN_KEY}
-          nodesDraggable={!panning}
-          zoomOnDoubleClick={false}
-          onDoubleClick={(event) => {
-            const onPane = (event.target as Element).classList.contains("react-flow__pane");
-            if (onPane) setInsertAt({ x: event.clientX, y: event.clientY });
-          }}
-          ariaLabelConfig={ARIA_LABELS}
-        >
-          <Background variant={BackgroundVariant.Dots} gap={16} />
-          <CanvasNavigation />
-          <Toolbar
-            {...{ onAddNode: openPaletteAtCenter, opening, onGroup: groupSelected, groupError }}
-            canGroup={selected.length >= 2}
-            lintDiagnostics={lintDiagnostics}
-            onSelectLintNode={selectLintNode}
-            autoSaveStatus={autoSave.status}
-            autoSaveError={autoSave.error}
-            {...history}
+      <NodeErrorActionProvider value={resetNodeError}>
+        <div ref={root} className={cn("flex size-full", className)}>
+          <ReactFlow
+            nodes={nodes}
+            edges={edges}
+            nodeTypes={nodeTypes}
+            edgeTypes={EDGE_TYPES}
+            defaultEdgeOptions={DEFAULT_EDGE}
+            onNodesChange={handleNodesChange}
+            onEdgesChange={onEdgesChange}
+            onConnect={onConnect}
+            isValidConnection={isValidConnection}
+            minZoom={MIN_ZOOM}
+            maxZoom={MAX_ZOOM}
+            fitView
+            fitViewOptions={FIT_VIEW}
+            deleteKeyCode={DELETE_KEYS}
+            panActivationKeyCode={PAN_KEY}
+            nodesDraggable={!panning}
+            zoomOnDoubleClick={false}
+            onDoubleClick={(event) => {
+              const onPane = (event.target as Element).classList.contains("react-flow__pane");
+              if (onPane) setInsertAt({ x: event.clientX, y: event.clientY });
+            }}
+            ariaLabelConfig={ARIA_LABELS}
+          >
+            <Background variant={BackgroundVariant.Dots} gap={16} />
+            <CanvasNavigation />
+            <Toolbar
+              {...{ onAddNode: openPaletteAtCenter, opening, onGroup: groupSelected, groupError }}
+              canGroup={selected.length >= 2}
+              lintDiagnostics={lintDiagnostics}
+              onSelectLintNode={selectLintNode}
+              autoSaveStatus={autoSave.status}
+              autoSaveError={autoSave.error}
+              {...history}
+            />
+            <Palette at={insertAt} onClose={closePalette} />
+            <ConnectionFeedback />
+          </ReactFlow>
+          <Drawer
+            node={editing}
+            onSave={saveConfig}
+            onClose={closeDrawer}
+            onExpandSubgraph={expandModule}
+            lintIssues={nodeLint}
           />
-          <Palette at={insertAt} onClose={closePalette} />
-          <ConnectionFeedback />
-        </ReactFlow>
-        <Drawer
-          node={editing}
-          onSave={saveConfig}
-          onClose={closeDrawer}
-          onExpandSubgraph={expandModule}
-          lintIssues={nodeLint}
-        />
-      </div>
+        </div>
+      </NodeErrorActionProvider>
     </StatusProvider>
   );
 }

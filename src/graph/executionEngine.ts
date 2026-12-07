@@ -256,7 +256,8 @@ export class GraphExecutionEngine {
         } catch (err) {
           const endTimeMs = Math.max(startTimeMs, Date.now());
           const message = err instanceof Error ? err.message : String(err);
-          if (this.stateMachine.getState(id) === 'running') this.stateMachine.transition(id, 'error', message);
+          const stack = err instanceof Error ? err.stack : undefined;
+          if (this.stateMachine.getState(id) === 'running') this.stateMachine.transition(id, 'error', message, stack);
           failedNodeIds.push(id);
           spans.push(createExecutionSpan({ spanId: `span-${id}-${spans.length + 1}`, nodeId: id, nodeType: node.type, startTimeMs, endTimeMs, status: 'error', error: message }));
           if (failFast) {

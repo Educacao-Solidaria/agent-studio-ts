@@ -21,6 +21,7 @@ export interface NodeTransitionEvent {
   timestamp: number;
   durationMs?: number;
   error?: string;
+  errorStack?: string;
 }
 
 export type StateMachineListener = (
@@ -100,7 +101,8 @@ export class NodeStateMachine {
   transition(
     nodeId: string,
     toState: NodeExecutionState,
-    errorMessage?: string
+    errorMessage?: string,
+    errorStack?: string
   ): boolean {
     const currentState = this.getState(nodeId);
     if (currentState === toState) {
@@ -138,6 +140,7 @@ export class NodeStateMachine {
       timestamp: now,
       durationMs,
       error: errorMessage,
+      ...(errorStack ? { errorStack } : {}),
     };
 
     if (!this.history.has(nodeId)) {
