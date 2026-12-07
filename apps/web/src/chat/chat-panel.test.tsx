@@ -98,6 +98,28 @@ describe("ChatPanel", () => {
     expect(screen.getByText(/"edital-prouni"/)).toBeDefined();
   });
 
+  it("permite trocar o modelo pelo ModelSelector e envia o novo id ao gateway", async () => {
+    const modelsSeen: string[] = [];
+    server.use(
+      http.post(GATEWAY_URL, async ({ request }) => {
+        modelsSeen.push(((await request.json()) as { model: string }).model);
+        return sseStream([
+          'id: 1\nevent: metadata\ndata: {"ttft_ms":10,"total_duration_ms":20,"prompt_tokens":100,"completion_tokens":50,"total_tokens":150,"cached":false,"model":"deepseek/deepseek-chat"}\n\n',
+          'id: 2\nevent: done\ndata: {"finish_reason":"stop","total_tokens":150,"duration_ms":20}\n\n',
+        ]).response;
+      }),
+    );
+    const onModelChange = vi.fn();
+    const { user } = renderWithProviders(
+      <ChatPanel endpoint={GATEWAY_URL} onModelChange={onModelChange} />,
+    );
+    await user.click(screen.getByRole("button", { name: /Modelo:/ }));
+    await user.click(screen.getByRole("menuitemradio", { name: /DeepSeek V3/ }));
+    expect(onModelChange).toHaveBeenCalledWith("deepseek/deepseek-chat");
+    await user.type(screen.getByLabelText("Mensagem para o agente"), "Oi{Enter}");
+    await waitFor(() => expect(modelsSeen).toEqual(["deepseek/deepseek-chat"]));
+  });
+
   it("permite interromper stream com Parar mantendo resposta parcial e redige segredos em erros", async () => {
     setMediaQuery("(prefers-reduced-motion: reduce)", true);
     server.use(
