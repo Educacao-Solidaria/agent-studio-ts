@@ -75,6 +75,8 @@ export interface ChatMessage {
     model?: string;
     cached?: boolean;
     ttftMs?: number;
+    /** Duração total da resposta (`total_duration_ms` do evento `metadata`). */
+    durationMs?: number;
     totalTokens?: number;
   };
 }

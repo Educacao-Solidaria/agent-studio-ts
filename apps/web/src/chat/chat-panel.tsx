@@ -2,11 +2,17 @@ import { type FormEvent, type KeyboardEvent, useEffect, useId, useRef, useState 
 import type { ChatMessage, ToolCall } from "../../../../src/types/domain.ts";
 import type { SSEEvent } from "../../../../src/types/sse.ts";
 import { Icon } from "../components/icons.tsx";
-import { Badge } from "../components/ui/badge.tsx";
 import { Button } from "../components/ui/button.tsx";
 import { Textarea } from "../components/ui/textarea.tsx";
 import { cn } from "../lib/cn.ts";
 import { redactor } from "../lib/redact.ts";
+import {
+  CacheBadge,
+  CacheSavingsSummary,
+  cacheOutcome,
+  cacheSummary,
+  missBaseline,
+} from "./cache-badge.tsx";
 import { CompletionSoundToggle, useCompletionSound } from "./completion-sound.tsx";
 import { ExportChat } from "./export-chat.tsx";
 import type { ModelPricing } from "./model-pricing.ts";
@@ -175,6 +181,7 @@ export function ChatPanel({
             patchAssistant((m) => ({ ...m, toolCalls: mergeToolCall(m.toolCalls, ev.data) }));
           } else if (ev.event === "metadata") {
             const { prompt_tokens, completion_tokens, cached, ttft_ms, total_tokens } = ev.data;
+            const durationMs = ev.data.total_duration_ms;
             setUsage({ prompt_tokens, completion_tokens, cached });
             patchAssistant((m) => ({
               ...m,
@@ -183,6 +190,7 @@ export function ChatPanel({
                 model: ev.data.model,
                 cached,
                 ttftMs: ttft_ms,
+                durationMs,
                 totalTokens: total_tokens,
               },
             }));
@@ -238,6 +246,7 @@ export function ChatPanel({
     (m) => !(m.role === "tool" && m.toolCallId && linkedToolIds.has(m.toolCallId)),
   );
   const lastUser = [...messages].reverse().find((m) => m.role === "user")?.content ?? "";
+  const baseline = missBaseline(messages);
   const lastAssistant = [...messages].reverse().find((m) => m.role === "assistant")?.content ?? "";
 
   return (
@@ -326,7 +335,7 @@ export function ChatPanel({
                     <div className="grid gap-2">
                       <div className="flex items-center gap-2">
                         <span className="font-medium text-muted-foreground text-xs">Agente</span>
-                        {item.metadata?.cached && <Badge variant="success">Cache</Badge>}
+                        {!isLive && <CacheBadge outcome={cacheOutcome(item, baseline)} />}
                       </div>
                       {item.toolCalls && item.toolCalls.length > 0 && (
                         <ToolCallCards
@@ -369,6 +378,7 @@ export function ChatPanel({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-3">
             <TtftIndicator state={ttft.state} />
+            <CacheSavingsSummary summary={cacheSummary(messages)} />
             <TokenCounter
               model={selectedModel}
               pricing={selectedPricing}

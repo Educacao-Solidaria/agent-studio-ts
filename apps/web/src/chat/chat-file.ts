@@ -55,6 +55,7 @@ export function chatToJson(messages: readonly ChatMessage[], { now }: ExportOpti
         model: metadata.model,
         cached: metadata.cached,
         ttftMs: metadata.ttftMs,
+        durationMs: metadata.durationMs,
         totalTokens: metadata.totalTokens,
       },
     }),
