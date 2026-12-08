@@ -27,6 +27,7 @@ import {
   Workflow,
   Wrench,
   X,
+  Zap,
 } from "lucide-react";
 
 /**
@@ -48,6 +49,7 @@ export const icons = {
   loading: LoaderCircle,
   idle: CircleDashed,
   queued: Clock,
+  cache: Zap,
   add: Plus,
   copy: Copy,
   download: Download,

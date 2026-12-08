@@ -54,6 +54,8 @@ describe("ChatPanel", () => {
     await waitFor(() => expect(screen.getByText("aluno").tagName).toBe("STRONG"));
     expect(screen.getByText("rag_search")).toBeDefined();
     expect(screen.getByText("Cache")).toBeDefined();
+    expect(screen.getByText("em 340 ms")).toBeDefined();
+    expect(screen.getByText(/Cache: 1 de 1 resposta/)).toBeDefined();
     await user.click(screen.getByRole("button", { name: /rag_search/ }));
     expect(screen.getByText(/"q": "fies"/)).toBeDefined();
     expect(seenBodies).toEqual([
@@ -184,5 +186,24 @@ describe("ChatPanel", () => {
     expect(within(alert).getByText(/chave removida/)).toBeDefined();
     expect(alert.textContent).not.toContain("secretToken1234567890abcd");
     expect(screen.getAllByRole("article", { name: "Resposta do agente" })).toHaveLength(1);
+  });
+
+  it("marca hit/miss do cache em cada resposta e mede o tempo economizado contra as misses", () => {
+    const answer = (id: string, cached: boolean, durationMs: number) => ({
+      id,
+      role: "assistant" as const,
+      content: `Resposta ${id}`,
+      timestamp: 1,
+      metadata: { model: "m", cached, durationMs },
+    });
+    renderWithProviders(
+      <ChatPanel initialMessages={[answer("a1", false, 3000), answer("a2", true, 200)]} />,
+    );
+    const [miss, hit] = screen.getAllByRole("article", { name: "Resposta do agente" });
+    expect(within(miss as HTMLElement).getByText("Sem cache")).toBeDefined();
+    expect(within(miss as HTMLElement).getByText("gerada em 3 s")).toBeDefined();
+    expect(within(hit as HTMLElement).getByText("Cache")).toBeDefined();
+    expect(within(hit as HTMLElement).getByText("2,8 s economizados")).toBeDefined();
+    expect(screen.getByText(/Cache: 1 de 2 respostas · 2,8 s economizados/)).toBeDefined();
   });
 });

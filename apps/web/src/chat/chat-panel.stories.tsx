@@ -17,7 +17,13 @@ const HISTORY: ChatMessage[] = [
     toolCalls: [
       { id: "tc1", type: "function", function: { name: "rag_search", arguments: '{"q":"cache"}' } },
     ],
-    metadata: { model: "openrouter/mock-model", cached: true, ttftMs: 140, totalTokens: 48 },
+    metadata: {
+      model: "openrouter/mock-model",
+      cached: true,
+      ttftMs: 140,
+      durationMs: 180,
+      totalTokens: 48,
+    },
   },
   {
     id: "m3",
@@ -45,5 +51,29 @@ export const WithError: Story = {
   args: {
     initialMessages: HISTORY.slice(0, 1),
     initialError: "Gateway retornou 429 (rate limit). Tente novamente em instantes.",
+  },
+};
+
+/** Mesma pergunta duas vezes: a 1ª gerada pelo modelo, a 2ª servida pelo cache, com a economia. */
+export const CacheSavings: Story = {
+  args: {
+    initialMessages: [
+      { id: "s1", role: "user", content: "O que é o ProUni?", timestamp: 1_700_000_000_000 },
+      {
+        id: "s2",
+        role: "assistant",
+        content: "O ProUni concede bolsas em faculdades privadas.",
+        timestamp: 1_700_000_003_000,
+        metadata: { model: "openrouter/mock-model", cached: false, durationMs: 2840 },
+      },
+      { id: "s3", role: "user", content: "O que é o ProUni?", timestamp: 1_700_000_010_000 },
+      {
+        id: "s4",
+        role: "assistant",
+        content: "O ProUni concede bolsas em faculdades privadas.",
+        timestamp: 1_700_000_010_050,
+        metadata: { model: "openrouter/mock-model", cached: true, durationMs: 45 },
+      },
+    ],
   },
 };
