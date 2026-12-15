@@ -32,6 +32,7 @@ import {
 import { RawEventLog, RawModeToggle, useRawEvents } from "./raw-events.tsx";
 import type { SSEOptions } from "./sse-reader.ts";
 import { StopButton, useStreamControl } from "./stream-control.tsx";
+import { StreamMetricsBar, useStreamMetrics } from "./stream-metrics.tsx";
 import { StreamingText } from "./streaming-text.tsx";
 import { type StreamUsage, TokenCounter } from "./token-counter.tsx";
 import { indexToolResults, ToolCallCard, ToolCallCards } from "./tool-call-card.tsx";
@@ -122,6 +123,7 @@ export function ChatPanel({
 
   const stream = useStreamControl();
   const ttft = useTtft();
+  const metrics = useStreamMetrics();
   const sound = useCompletionSound();
 
   useEffect(() => {
@@ -160,6 +162,7 @@ export function ChatPanel({
     setMessages([...history, assistantMsg]);
 
     const measure = ttft.start();
+    const metricsRun = metrics.start();
     const body = JSON.stringify({
       model: selectedModel,
       stream: true,
@@ -181,6 +184,7 @@ export function ChatPanel({
         { url: endpoint, method: "POST", headers: reqHeaders, body },
         (ev) => {
           measure.observe(ev);
+          metricsRun.observe(ev);
           rawEvents.record(ev);
           if (ev.event === "chunk") {
             patchAssistant((m) => ({
@@ -212,10 +216,13 @@ export function ChatPanel({
         },
         sseOptions,
       );
-      if (outcome === "stopped" || failed) measure.stop();
-      else sound.notify(performance.now() - startedAt);
+      if (outcome === "stopped" || failed) {
+        measure.stop();
+        metricsRun.stop();
+      } else sound.notify(performance.now() - startedAt);
     } catch (err) {
       measure.stop();
+      metricsRun.stop();
       setError(
         safeText(err instanceof Error ? err.message : "Falha na comunicação com o gateway."),
       );
@@ -408,6 +415,7 @@ export function ChatPanel({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-3">
             <TtftIndicator state={ttft.state} />
+            <StreamMetricsBar state={metrics.state} />
             <CacheSavingsSummary summary={cacheSummary(messages)} />
             <TokenCounter
               model={selectedModel}
