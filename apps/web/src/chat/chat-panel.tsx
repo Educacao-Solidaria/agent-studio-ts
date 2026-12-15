@@ -23,6 +23,7 @@ import {
   RagCitationDialog,
   RagCitationList,
 } from "./rag-citations.tsx";
+import { RawEventLog, RawModeToggle, useRawEvents } from "./raw-events.tsx";
 import type { SSEOptions } from "./sse-reader.ts";
 import { StopButton, useStreamControl } from "./stream-control.tsx";
 import { StreamingText } from "./streaming-text.tsx";
@@ -106,6 +107,8 @@ export function ChatPanel({
   );
   const [usage, setUsage] = useState<StreamUsage>();
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [raw, setRaw] = useState(false);
+  const rawEvents = useRawEvents();
   const seq = useRef(initialMessages.length);
   const onChangeRef = useRef(onMessagesChange);
   onChangeRef.current = onMessagesChange;
@@ -171,6 +174,7 @@ export function ChatPanel({
         { url: endpoint, method: "POST", headers: reqHeaders, body },
         (ev) => {
           measure.observe(ev);
+          rawEvents.record(ev);
           if (ev.event === "chunk") {
             patchAssistant((m) => ({
               ...m,
@@ -236,6 +240,7 @@ export function ChatPanel({
     setUsage(undefined);
     setError(null);
     setActiveCitation(null);
+    rawEvents.clear();
   };
 
   const toolResults = indexToolResults(messages);
@@ -275,6 +280,7 @@ export function ChatPanel({
           />
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <RawModeToggle raw={raw} onChange={setRaw} />
           <ExportChat messages={messages} />
           <Button
             variant="ghost"
@@ -287,7 +293,9 @@ export function ChatPanel({
         </div>
       </header>
 
-      {visibleMessages.length === 0 ? (
+      {raw ? (
+        <RawEventLog events={rawEvents.events} className="min-h-0 flex-1 px-4 py-3" />
+      ) : visibleMessages.length === 0 ? (
         <div className="flex min-h-0 flex-1 items-center justify-center p-6">
           <p className="text-center text-muted-foreground text-sm">
             Envie uma mensagem para testar o fluxo conectado ao gateway.
