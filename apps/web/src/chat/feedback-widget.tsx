@@ -117,7 +117,7 @@ export function FeedbackWidget({
           variant={current?.rating === "up" ? "secondary" : "ghost"}
           size="sm"
           aria-pressed={current?.rating === "up"}
-          aria-label="Avaliação positiva"
+          aria-label="Útil (avaliação positiva)"
           onClick={() => pick("up")}
           className={cn("h-7 px-2 text-xs", current?.rating === "up" && "text-success")}
         >
@@ -128,7 +128,7 @@ export function FeedbackWidget({
           variant={current?.rating === "down" ? "secondary" : "ghost"}
           size="sm"
           aria-pressed={current?.rating === "down"}
-          aria-label="Avaliação negativa"
+          aria-label="Não útil (avaliação negativa)"
           onClick={() => pick("down")}
           className={cn("h-7 px-2 text-xs", current?.rating === "down" && "text-danger")}
         >

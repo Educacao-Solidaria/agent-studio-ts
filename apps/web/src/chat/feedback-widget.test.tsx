@@ -25,7 +25,7 @@ describe("FeedbackWidget", () => {
   it("alterna avaliação positiva e limpa ao clicar novamente", async () => {
     const onChange = vi.fn();
     const { user } = renderWithProviders(<FeedbackWidget messageId="m1" onChange={onChange} />);
-    const up = screen.getByRole("button", { name: "Avaliação positiva" });
+    const up = screen.getByRole("button", { name: /avaliação positiva/i });
     expect(up.getAttribute("aria-pressed")).toBe("false");
 
     await user.click(up);
@@ -43,7 +43,7 @@ describe("FeedbackWidget", () => {
   it("abre motivo opcional na avaliação negativa e envia ou fecha com Escape", async () => {
     const onChange = vi.fn();
     const { user } = renderWithProviders(<FeedbackWidget messageId="m2" onChange={onChange} />);
-    await user.click(screen.getByRole("button", { name: "Avaliação negativa" }));
+    await user.click(screen.getByRole("button", { name: /avaliação negativa/i }));
 
     const input = screen.getByLabelText("Motivo da avaliação negativa");
     await user.type(input, "Faltou exemplo");
@@ -53,8 +53,8 @@ describe("FeedbackWidget", () => {
     );
     expect(screen.getByText(/Faltou exemplo/)).toBeDefined();
 
-    await user.click(screen.getByRole("button", { name: "Avaliação negativa" }));
-    await user.click(screen.getByRole("button", { name: "Avaliação negativa" }));
+    await user.click(screen.getByRole("button", { name: /avaliação negativa/i }));
+    await user.click(screen.getByRole("button", { name: /avaliação negativa/i }));
     screen.getByLabelText("Motivo da avaliação negativa").focus();
     await user.keyboard("{Escape}");
     expect(screen.queryByLabelText("Motivo da avaliação negativa")).toBeNull();
@@ -71,7 +71,7 @@ describe("ChatPanel com FeedbackWidget", () => {
     ];
     const { user } = renderWithProviders(<ChatPanel initialMessages={msgs} />);
     const reply = screen.getByRole("article", { name: "Resposta do agente" });
-    await user.click(within(reply).getByRole("button", { name: "Avaliação positiva" }));
+    await user.click(within(reply).getByRole("button", { name: /avaliação positiva/i }));
     expect(loadFeedback().a1?.rating).toBe("up");
   });
 });
