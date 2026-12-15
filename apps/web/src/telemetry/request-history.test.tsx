@@ -9,51 +9,23 @@ import {
   sortRequests,
 } from "./request-history.tsx";
 
+const rec = (
+  id: string,
+  traceId: string,
+  timestamp: number,
+  route: string,
+  model: string,
+  status: RequestRecord["status"],
+  cached: boolean,
+  latencyMs: number,
+  tokens: number,
+): RequestRecord => ({ id, traceId, timestamp, route, model, status, cached, latencyMs, tokens });
+
 const RECORDS: RequestRecord[] = [
-  {
-    id: "1",
-    traceId: "tr-a1",
-    timestamp: 1_000,
-    route: "/v1/chat/completions",
-    model: "gpt-4o-mini",
-    status: "ok",
-    cached: true,
-    latencyMs: 42,
-    tokens: 120,
-  },
-  {
-    id: "2",
-    traceId: "tr-b2",
-    timestamp: 2_000,
-    route: "/api/v1/search",
-    model: "rag-hybrid",
-    status: "degraded",
-    cached: false,
-    latencyMs: 310,
-    tokens: 0,
-  },
-  {
-    id: "3",
-    traceId: "tr-c3",
-    timestamp: 3_000,
-    route: "/v1/chat/completions",
-    model: "claude-haiku",
-    status: "error",
-    cached: false,
-    latencyMs: 920,
-    tokens: 45,
-  },
-  {
-    id: "4",
-    traceId: "tr-d4",
-    timestamp: 4_000,
-    route: "/v1/chat/completions",
-    model: "gpt-4o-mini",
-    status: "ok",
-    cached: false,
-    latencyMs: 540,
-    tokens: 380,
-  },
+  rec("1", "tr-a1", 1_000, "/v1/chat/completions", "gpt-4o-mini", "ok", true, 42, 120),
+  rec("2", "tr-b2", 2_000, "/api/v1/search", "rag-hybrid", "degraded", false, 310, 0),
+  rec("3", "tr-c3", 3_000, "/v1/chat/completions", "claude-haiku", "error", false, 920, 45),
+  rec("4", "tr-d4", 4_000, "/v1/chat/completions", "gpt-4o-mini", "ok", false, 540, 380),
 ];
 
 describe("request-history helpers", () => {
@@ -85,8 +57,9 @@ describe("RequestHistoryTable", () => {
 
     await user.click(screen.getByRole("button", { name: "Anterior" }));
     await user.click(screen.getByRole("button", { name: /Latência/ }));
-    const latHeader = screen.getByRole("columnheader", { name: /Latência/ });
-    expect(latHeader.getAttribute("aria-sort")).toBe("descending");
+    expect(screen.getByRole("columnheader", { name: /Latência/ }).getAttribute("aria-sort")).toBe(
+      "descending",
+    );
     expect(
       within(screen.getByRole("table", { name: "Tabela de histórico de requisições" })).getByText(
         "tr-c3",
