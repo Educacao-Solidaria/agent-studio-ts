@@ -15,6 +15,12 @@ import {
 } from "./cache-badge.tsx";
 import { CompletionSoundToggle, useCompletionSound } from "./completion-sound.tsx";
 import { ExportChat } from "./export-chat.tsx";
+import {
+  type FeedbackEntry,
+  FeedbackWidget,
+  loadFeedback,
+  saveFeedback,
+} from "./feedback-widget.tsx";
 import type { ModelPricing } from "./model-pricing.ts";
 import { type ModelOption, ModelSelector } from "./model-selector.tsx";
 import {
@@ -108,6 +114,7 @@ export function ChatPanel({
   const [usage, setUsage] = useState<StreamUsage>();
   const [activeId, setActiveId] = useState<string | null>(null);
   const [raw, setRaw] = useState(false);
+  const [feedback, setFeedback] = useState<Record<string, FeedbackEntry>>(() => loadFeedback());
   const rawEvents = useRawEvents();
   const seq = useRef(initialMessages.length);
   const onChangeRef = useRef(onMessagesChange);
@@ -363,6 +370,21 @@ export function ChatPanel({
                       )}
                       {!isLive && msgCitations.length > 0 && (
                         <RagCitationList citations={msgCitations} onSelect={setActiveCitation} />
+                      )}
+                      {!isLive && (
+                        <FeedbackWidget
+                          messageId={item.id}
+                          value={feedback[item.id]}
+                          onChange={(entry) => {
+                            setFeedback((prev) => {
+                              const next = { ...prev };
+                              if (entry) next[item.id] = entry;
+                              else delete next[item.id];
+                              saveFeedback(next);
+                              return next;
+                            });
+                          }}
+                        />
                       )}
                     </div>
                   )}
