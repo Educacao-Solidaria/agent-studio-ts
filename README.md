@@ -43,6 +43,7 @@ O desenvolvimento é guiado pelo roadmap de **100 PRs** no [Plane da in100tiva (
 
 - [Manual do Desenvolvedor e Guia de Criação de Fluxos](docs/developer-manual.md)
 - [Design System, Tokens e Guia de Componentes](docs/design-system.md)
+- [Release Notes v1.0.0 (Marco de 400 PRs)](docs/releases/v1.0.0.md)
 
 ## Mantenedores
 
