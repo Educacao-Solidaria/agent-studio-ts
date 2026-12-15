@@ -39,6 +39,10 @@ O desenvolvimento é guiado pelo roadmap de **100 PRs** no [Plane da in100tiva (
 - **Commits:** Atômicos seguindo padrão Conventional Commits.
 - **Contract-First:** Schemas e interfaces definidos primeiro para trabalho paralelo sem bloqueios mútuos.
 
+## Documentação
+
+- [Manual do Desenvolvedor e Guia de Criação de Fluxos](docs/developer-manual.md)
+
 ## Mantenedores
 
 - **Luan Oliveira** ([@in100tiva](https://github.com/in100tiva)) — Arquiteto de Software & Tech Lead
