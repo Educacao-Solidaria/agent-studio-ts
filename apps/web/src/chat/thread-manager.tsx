@@ -97,7 +97,7 @@ function ThreadItem({ thread, threads }: { thread: Thread; threads: Threads }) {
               key={icon}
               variant="ghost"
               size="sm"
-              className="px-2 hover:text-danger"
+              className={cn("px-2", icon === "delete" && "hover:text-danger")}
               aria-label={`${verb} conversa ${thread.title}`}
               onClick={onClick}
             >
