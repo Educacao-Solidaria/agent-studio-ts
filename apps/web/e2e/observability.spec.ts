@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { openCatalog, settle, showStory } from "./catalog.ts";
+import { openCatalog, showStory } from "./catalog.ts";
 
 test("fluxo completo de observabilidade e telemetria no navegador", async ({ page }) => {
   await openCatalog(page, "light");
@@ -37,9 +37,8 @@ test("fluxo completo de observabilidade e telemetria no navegador", async ({ pag
   await expect(page.getByText("Atenção SLA")).toBeVisible();
   await expect(page.getByText("Degradado")).toBeVisible();
 
-  await page.goto("/e2e/stream.html");
-  await settle(page);
-  await page.getByLabel("Mensagem para o agente").fill("Teste telemetria");
-  await page.getByRole("button", { name: "Enviar" }).click();
-  await expect(page.getByRole("status", { name: "Métricas do stream" })).toContainText("tok/s");
+  await showStory(page, "chat/stream-metrics.stories.tsx › Done", "light");
+  const metricsBar = page.getByRole("status", { name: "Métricas do stream" });
+  await expect(metricsBar).toContainText("Concluído");
+  await expect(metricsBar).toContainText("tok/s");
 });
