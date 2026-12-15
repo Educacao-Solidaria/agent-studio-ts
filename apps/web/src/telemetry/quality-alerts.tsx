@@ -146,38 +146,39 @@ export function QualityAlerts({
           {visible.map((alert) => {
             const isCrit = alert.severity === "critical";
             return (
-              <li
-                key={alert.id}
-                role="alert"
-                className={cn(
-                  "flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2",
-                  isCrit ? "border-danger bg-danger/10" : "border-warning bg-warning/10",
-                )}
-              >
-                <div className="flex min-w-0 flex-1 items-start gap-2">
-                  <Icon
-                    name="warning"
-                    size={16}
-                    className={cn("mt-0.5 shrink-0", isCrit ? "text-danger" : "text-warning")}
-                  />
-                  <div className="grid gap-0.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant={isCrit ? "danger" : "warning"}>
-                        {isCrit ? "Crítico" : "Atenção"}
-                      </Badge>
-                      <span className="font-medium text-foreground text-xs">{alert.title}</span>
-                    </div>
-                    <p className="font-mono text-muted-foreground text-xs">{alert.detail}</p>
-                  </div>
-                </div>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  aria-label={`Reconhecer alerta: ${alert.title}`}
-                  onClick={() => acknowledge(alert.id)}
+              <li key={alert.id}>
+                <div
+                  role="alert"
+                  className={cn(
+                    "flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2",
+                    isCrit ? "border-danger bg-danger/10" : "border-warning bg-warning/10",
+                  )}
                 >
-                  Reconhecer
-                </Button>
+                  <div className="flex min-w-0 flex-1 items-start gap-2">
+                    <Icon
+                      name="warning"
+                      size={16}
+                      className={cn("mt-0.5 shrink-0", isCrit ? "text-danger" : "text-warning")}
+                    />
+                    <div className="grid gap-0.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant={isCrit ? "danger" : "warning"}>
+                          {isCrit ? "Crítico" : "Atenção"}
+                        </Badge>
+                        <span className="font-medium text-foreground text-xs">{alert.title}</span>
+                      </div>
+                      <p className="font-mono text-muted-foreground text-xs">{alert.detail}</p>
+                    </div>
+                  </div>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    aria-label={`Reconhecer alerta: ${alert.title}`}
+                    onClick={() => acknowledge(alert.id)}
+                  >
+                    Reconhecer
+                  </Button>
+                </div>
               </li>
             );
           })}
