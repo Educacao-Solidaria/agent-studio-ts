@@ -151,7 +151,7 @@ export function HallucinationViewer({
                     "inline rounded px-1 text-left transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
                     span.supported
                       ? "bg-success/10 text-foreground underline decoration-success/60 underline-offset-2"
-                      : "bg-danger/15 font-medium text-danger underline decoration-danger decoration-wavy underline-offset-2",
+                      : "bg-danger/15 font-medium text-foreground underline decoration-danger decoration-wavy decoration-2 underline-offset-2",
                     selected && "ring-2 ring-ring",
                   )}
                 >
