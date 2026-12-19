@@ -5,7 +5,14 @@ import { Input } from "../components/ui/input.tsx";
 import { FileUpload } from "./file-upload.tsx";
 import { RagBrowser, type RagSearchResult } from "./rag-browser.tsx";
 
-const EXAMPLE_QUERY = "Como funciona o Agent Studio?";
+const EXAMPLE_QUERY = "Interface vs classe abstrata em TypeScript";
+const QUICK_QUERIES = [
+  "Interface vs classe abstrata",
+  "Type guards e discriminated unions",
+  "Generics com extends e infer",
+  "Promise.all vs Promise.allSettled",
+  "Como funciona o Agent Studio?",
+] as const;
 
 export function RagWorkspace() {
   const [query, setQuery] = useState(EXAMPLE_QUERY);
@@ -94,6 +101,26 @@ export function RagWorkspace() {
             Testar exemplo
           </Button>
         </form>
+
+        <fieldset className="flex flex-wrap items-center gap-1.5" aria-label="Consultas rápidas">
+          <span className="text-muted-foreground text-xs">Testes rápidos:</span>
+          {QUICK_QUERIES.map((preset) => (
+            <Button
+              key={preset}
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={searching}
+              className="h-7 border border-border px-2.5 text-xs"
+              onClick={() => {
+                setQuery(preset);
+                void runSearch(preset);
+              }}
+            >
+              {preset}
+            </Button>
+          ))}
+        </fieldset>
 
         {error ? (
           <p

@@ -44,36 +44,98 @@ const STUDIO_MODELS: readonly ModelOption[] = [
 
 const STUDIO_TOUR_STEPS: readonly SpotlightStep[] = [
   {
-    id: "canvas",
-    target: '[data-tour="canvas-area"]',
-    area: "Fluxo (Canvas)",
-    title: "1. Pipeline visual pré-configurado",
+    id: "prompt",
+    target: '[data-id="prompt"]',
+    area: "Card 1/5 · Entrada",
+    title: "1. Card Prompt",
     description:
-      "Aqui você monta e edita o fluxo completo: Prompt → Cache semântico (Rust) e RAG híbrido (Python/pgvector) → Gateway OpenRouter (Go) → Avaliação. Clique em qualquer nó para ver seus parâmetros reais.",
-    shortcut: "Ctrl+K",
+      "Monta o texto final enviado ao agente combinando instruções fixas com dados dinâmicos. Clique no card para editar os campos no painel direito:",
+    items: [
+      "Template: molde do prompt com placeholders no formato {{pergunta}}.",
+      "Variáveis: lista sincronizada automaticamente com os {{nomes}} usados no template, garantindo que nenhum dado obrigatório falte.",
+    ],
+  },
+  {
+    id: "cache",
+    target: '[data-id="cache"]',
+    area: "Card 2/5 · Rust",
+    title: "2. Card Cache semântico",
+    description:
+      "Intercepta perguntas equivalentes em memória via similaridade vetorial SIMD antes de gastar tokens no LLM:",
+    items: [
+      "Limiar de similaridade: corte de cosseno (0–1). 0.85 equilibra economia e precisão; ≥0.92 é mais estrito.",
+      "Máximo de entradas: limite de respostas em memória antes de descartar antigas.",
+      "Validade (s): TTL de expiração em segundos (3600 = 1 h; 0 = sem expirar).",
+      "Política de descarte: LRU (menos recente), LFU (menos frequente) ou FIFO (mais antiga).",
+      "Ignorar cache (bypass): força consulta direta ao LLM para testes/debug.",
+    ],
+  },
+  {
+    id: "rag",
+    target: '[data-id="rag"]',
+    area: "Card 3/5 · Python / pgvector",
+    title: "3. Card RAG híbrido",
+    description:
+      "Recupera trechos reais da sua base (PostgreSQL + pgvector) antes de chamar o modelo, reduzindo alucinações:",
+    items: [
+      "Coleção: nome lógico do índice consultado (mais coleções adicionais opcionais).",
+      "Modo de busca: Híbrida (vetores + texto exato), Densa (só semântica) ou Esparsa (só palavras-chave).",
+      "Top-k e Score mínimo: quantos chunks enviar ao modelo (1–100) e corte mínimo de relevância (0–1).",
+      "Constante RRF (k): suavização da fusão Reciprocal Rank Fusion — padrão 60.",
+      "Rerank / Top-N: segunda passada de reordenação semântica mais precisa antes do LLM.",
+    ],
+  },
+  {
+    id: "gateway",
+    target: '[data-id="gateway"]',
+    area: "Card 4/5 · Go / OpenRouter",
+    title: "4. Card Gateway",
+    description:
+      "Conecta o fluxo aos modelos da OpenRouter com alta concorrência, fallback automático e streaming SSE:",
+    items: [
+      "Modelo: ID ou alias -latest (ex.: ~openai/gpt-luna-latest).",
+      "Temperatura & Top-p: controlam criatividade (0 = factual, 0.7 = equilibrado, >1 = criativo).",
+      "Máximo de tokens: teto de tamanho e custo da resposta.",
+      "Modelos de reserva: acionados automaticamente se o principal falhar ou sofrer rate limit.",
+      "Streaming & Prompt de sistema: entrega progressiva via SSE (menor TTFT) e regras globais do agente.",
+      "Tempo limite & Chave de API (referência): timeout em ms; a chave real fica segura no servidor (.env).",
+    ],
+  },
+  {
+    id: "eval",
+    target: '[data-id="eval"]',
+    area: "Card 5/5 · Qualidade",
+    title: "5. Card Avaliação",
+    description:
+      "Audita automaticamente cada resposta gerada após o Gateway para garantir qualidade em produção:",
+    items: [
+      "Métricas: Fidelidade ao contexto RAG, Relevância, Latência, Acurácia e Custo.",
+      "Nota mínima: corte (0–1) exigido para aprovar a resposta (ex.: 0.80).",
+      "Alertar quando falhar: dispara aviso de SLA quando a nota cair abaixo do mínimo.",
+    ],
   },
   {
     id: "chat",
     target: '[data-tour="tab-chat"]',
     area: "Chat ao vivo",
-    title: "2. Teste respostas reais da OpenRouter",
+    title: "6. Teste respostas reais da OpenRouter",
     description:
       "Clique aqui para conversar em streaming SSE usando a chave protegida no servidor, alternar entre GPT Luna Latest, Claude Haiku Latest, DeepSeek Flash Latest e Qwen4 35B, e acompanhar TTFT, tokens e custo.",
     shortcut: "Enter",
   },
   {
-    id: "rag",
+    id: "rag-tab",
     target: '[data-tour="tab-rag"]',
     area: "Base RAG",
-    title: "3. Indexe e busque seus documentos",
+    title: "7. Base RAG com TypeScript moderno",
     description:
-      "Envie arquivos .md, .txt ou .json para o PostgreSQL/pgvector e teste a busca híbrida (vetorial + texto com RRF). Já indexamos um guia de exemplo para você testar com 1 clique.",
+      "Já indexamos 4 guias completos de TypeScript moderno (Funções, POO/Herança/SOLID, Tipos Avançados e Async/Strict) no PostgreSQL/pgvector para você testar com 1 clique ou enviar seus próprios .md/.txt/.json.",
   },
   {
     id: "status",
     target: '[data-tour="status-btn"]',
     area: "Saúde ao vivo",
-    title: "4. Monitore os 3 serviços em tempo real",
+    title: "8. Monitore os 3 serviços em tempo real",
     description:
       "Este indicador mostra se Gateway (Go), Cache semântico (Rust) e RAG (Python) estão respondendo normalmente.",
   },
@@ -81,9 +143,9 @@ const STUDIO_TOUR_STEPS: readonly SpotlightStep[] = [
     id: "tutorial",
     target: '[data-tour="tutorial-btn"]',
     area: "Ajuda",
-    title: "5. Reabra este guia quando quiser",
+    title: "9. Reabra este guia quando quiser",
     description:
-      "Se precisar rever qualquer etapa, basta clicar em Tutorial aqui no topo. Bom teste!",
+      "Clique em Tutorial sempre que quiser revisar cada card e cada campo de configuração antes da sua entrevista. Sucesso!",
   },
 ];
 

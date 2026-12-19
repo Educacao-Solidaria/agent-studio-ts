@@ -7,6 +7,8 @@ import { Button } from "./ui/button.tsx";
 export type SpotlightStep = TourStep & {
   /** Seletor CSS do elemento focado na interface (ex.: `[data-tour="tab-chat"]`). */
   target: string;
+  /** Lista opcional explicando cada campo/configuração do card focado. */
+  items?: readonly string[];
 };
 
 export type PopoverPosition = {
@@ -18,7 +20,7 @@ export type PopoverPosition = {
 const EDGE_MARGIN = 16;
 const SPOTLIGHT_PAD = 6;
 const POPOVER_GAP = 14;
-const DEFAULT_POPOVER = { width: 360, height: 220 };
+const DEFAULT_POPOVER = { width: 416, height: 300 };
 
 const clamp = (value: number, min: number, max: number) =>
   Math.max(min, Math.min(Math.max(min, max), value));
@@ -198,7 +200,7 @@ export function SpotlightTour({ steps, open, onClose, initialStep = 0 }: Spotlig
         role="dialog"
         aria-modal="true"
         aria-label="Tour guiado do Agent Studio"
-        className="fixed z-10 grid w-[min(22.5rem,calc(100vw-2rem))] gap-3 rounded-xl border border-border bg-surface p-4 shadow-2xl"
+        className="fixed z-10 grid max-h-[min(32rem,calc(100vh-2rem))] w-[min(26rem,calc(100vw-2rem))] gap-3 overflow-y-auto rounded-xl border border-border bg-surface p-4 shadow-2xl"
         style={{ top: popover.top, left: popover.left }}
       >
         <header className="flex flex-wrap items-center justify-between gap-2">
@@ -230,6 +232,27 @@ export function SpotlightTour({ steps, open, onClose, initialStep = 0 }: Spotlig
             ) : null}
           </div>
           <p className="text-muted-foreground text-sm leading-relaxed">{current.description}</p>
+          {current.items && current.items.length > 0 ? (
+            <ul className="mt-1 grid gap-1.5 rounded-lg border border-border bg-background/60 p-2.5 text-xs leading-relaxed">
+              {current.items.map((item) => {
+                const sep = item.indexOf(":");
+                return (
+                  <li key={item} className="text-muted-foreground">
+                    {sep > 0 ? (
+                      <>
+                        <strong className="font-semibold text-foreground">
+                          {item.slice(0, sep + 1)}
+                        </strong>
+                        {item.slice(sep + 1)}
+                      </>
+                    ) : (
+                      item
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null}
         </div>
 
         <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
