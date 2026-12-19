@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "../lib/cn.ts";
 import { saveTourState, type TourStep } from "./onboarding-tour.tsx";
 import { Badge } from "./ui/badge.tsx";
@@ -9,6 +9,8 @@ export type SpotlightStep = TourStep & {
   target: string;
   /** Lista opcional explicando cada campo/configuração do card focado. */
   items?: readonly string[];
+  /** Caminho estático do áudio narrado (ex.: `/audio/tour/01-prompt.mp3`). */
+  audioSrc?: string;
 };
 
 export type PopoverPosition = {
@@ -89,12 +91,86 @@ export function SpotlightTour({ steps, open, onClose, initialStep = 0 }: Spotlig
   const maxIdx = Math.max(0, steps.length - 1);
   const [stepIndex, setStepIndex] = useState(() => clamp(initialStep, 0, maxIdx));
   const [targetRect, setTargetRect] = useState<DOMRect | null>(null);
+  const [muted, setMuted] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [autoplayBlocked, setAutoplayBlocked] = useState(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const mutedRef = useRef(muted);
+  mutedRef.current = muted;
   const [viewport, setViewport] = useState(() => ({
     width: typeof window !== "undefined" ? window.innerWidth : 1280,
     height: typeof window !== "undefined" ? window.innerHeight : 720,
   }));
 
   const current = steps[stepIndex] ?? steps[0];
+
+  const stopAudio = useCallback(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.onplay = null;
+    audio.onpause = null;
+    audio.onended = null;
+    try {
+      audio.pause();
+      audio.currentTime = 0;
+    } catch {
+      /* Ignora ambientes sem suporte completo a HTMLMediaElement (ex.: jsdom). */
+    }
+    audioRef.current = null;
+    setPlaying(false);
+  }, []);
+
+  const playCurrent = useCallback((restart = false) => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    try {
+      if (restart || audio.ended) audio.currentTime = 0;
+      const result = audio.play();
+      if (result && typeof result.catch === "function") {
+        void result
+          .then(() => setAutoplayBlocked(false))
+          .catch(() => {
+            setPlaying(false);
+            setAutoplayBlocked(true);
+          });
+      }
+    } catch {
+      setPlaying(false);
+      setAutoplayBlocked(true);
+    }
+  }, []);
+
+  const togglePlayback = useCallback(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (playing) {
+      try {
+        audio.pause();
+      } catch {
+        /* Ignora jsdom. */
+      }
+      return;
+    }
+    if (muted) setMuted(false);
+    playCurrent(false);
+  }, [muted, playCurrent, playing]);
+
+  const toggleMute = useCallback(() => {
+    setMuted((prev) => {
+      const next = !prev;
+      const audio = audioRef.current;
+      if (next && audio) {
+        try {
+          audio.pause();
+        } catch {
+          /* Ignora jsdom. */
+        }
+      } else if (!next && audio) {
+        playCurrent(false);
+      }
+      return next;
+    });
+  }, [playCurrent]);
 
   const goTo = useCallback(
     (next: number) => {
@@ -106,9 +182,31 @@ export function SpotlightTour({ steps, open, onClose, initialStep = 0 }: Spotlig
   );
 
   const finish = useCallback(() => {
+    stopAudio();
     saveTourState({ step: maxIdx, completed: true });
     onClose();
-  }, [maxIdx, onClose]);
+  }, [maxIdx, onClose, stopAudio]);
+
+  useEffect(() => {
+    stopAudio();
+    setAutoplayBlocked(false);
+    if (!open || !current?.audioSrc || typeof Audio === "undefined") return;
+    let audio: HTMLAudioElement;
+    try {
+      audio = new Audio(current.audioSrc);
+    } catch {
+      return;
+    }
+    audio.preload = "auto";
+    audio.onplay = () => setPlaying(true);
+    audio.onpause = () => setPlaying(false);
+    audio.onended = () => setPlaying(false);
+    audioRef.current = audio;
+    if (!mutedRef.current) playCurrent(true);
+    return () => {
+      stopAudio();
+    };
+  }, [open, current?.audioSrc, playCurrent, stopAudio]);
 
   useLayoutEffect(() => {
     if (!open || !current) return;
@@ -221,6 +319,26 @@ export function SpotlightTour({ steps, open, onClose, initialStep = 0 }: Spotlig
           aria-label="Progresso do tour"
           className="h-1.5 w-full overflow-hidden rounded bg-muted accent-primary"
         />
+
+        {current.audioSrc ? (
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-background/60 px-2.5 py-1.5">
+            <Button variant="secondary" size="sm" className="h-7 text-xs" onClick={togglePlayback}>
+              {playing ? "Pausar" : "Ouvir"}
+            </Button>
+            <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={toggleMute}>
+              {muted ? "Ativar voz" : "Silenciar"}
+            </Button>
+            <span className="ml-auto text-muted-foreground text-xs">
+              {muted
+                ? "Voz silenciada"
+                : playing
+                  ? "Narrando…"
+                  : autoplayBlocked
+                    ? "Clique em Ouvir"
+                    : "Narração pronta"}
+            </span>
+          </div>
+        ) : null}
 
         <div className="grid gap-1.5">
           <div className="flex flex-wrap items-center gap-2">

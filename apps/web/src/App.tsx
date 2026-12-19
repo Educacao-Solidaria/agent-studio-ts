@@ -46,6 +46,7 @@ const STUDIO_TOUR_STEPS: readonly SpotlightStep[] = [
   {
     id: "prompt",
     target: '[data-id="prompt"]',
+    audioSrc: "/audio/tour/01-prompt.mp3",
     area: "Card 1/5 · Entrada",
     title: "1. Card Prompt",
     description:
@@ -58,6 +59,7 @@ const STUDIO_TOUR_STEPS: readonly SpotlightStep[] = [
   {
     id: "cache",
     target: '[data-id="cache"]',
+    audioSrc: "/audio/tour/02-cache.mp3",
     area: "Card 2/5 · Rust",
     title: "2. Card Cache semântico",
     description:
@@ -73,6 +75,7 @@ const STUDIO_TOUR_STEPS: readonly SpotlightStep[] = [
   {
     id: "rag",
     target: '[data-id="rag"]',
+    audioSrc: "/audio/tour/03-rag.mp3",
     area: "Card 3/5 · Python / pgvector",
     title: "3. Card RAG híbrido",
     description:
@@ -88,6 +91,7 @@ const STUDIO_TOUR_STEPS: readonly SpotlightStep[] = [
   {
     id: "gateway",
     target: '[data-id="gateway"]',
+    audioSrc: "/audio/tour/04-gateway.mp3",
     area: "Card 4/5 · Go / OpenRouter",
     title: "4. Card Gateway",
     description:
@@ -104,6 +108,7 @@ const STUDIO_TOUR_STEPS: readonly SpotlightStep[] = [
   {
     id: "eval",
     target: '[data-id="eval"]',
+    audioSrc: "/audio/tour/05-eval.mp3",
     area: "Card 5/5 · Qualidade",
     title: "5. Card Avaliação",
     description:
@@ -117,6 +122,7 @@ const STUDIO_TOUR_STEPS: readonly SpotlightStep[] = [
   {
     id: "chat",
     target: '[data-tour="tab-chat"]',
+    audioSrc: "/audio/tour/06-chat.mp3",
     area: "Chat ao vivo",
     title: "6. Teste respostas reais da OpenRouter",
     description:
@@ -126,6 +132,7 @@ const STUDIO_TOUR_STEPS: readonly SpotlightStep[] = [
   {
     id: "rag-tab",
     target: '[data-tour="tab-rag"]',
+    audioSrc: "/audio/tour/07-rag-tab.mp3",
     area: "Base RAG",
     title: "7. Base RAG com TypeScript moderno",
     description:
@@ -134,6 +141,7 @@ const STUDIO_TOUR_STEPS: readonly SpotlightStep[] = [
   {
     id: "status",
     target: '[data-tour="status-btn"]',
+    audioSrc: "/audio/tour/08-status.mp3",
     area: "Saúde ao vivo",
     title: "8. Monitore os 3 serviços em tempo real",
     description:
@@ -142,6 +150,7 @@ const STUDIO_TOUR_STEPS: readonly SpotlightStep[] = [
   {
     id: "tutorial",
     target: '[data-tour="tutorial-btn"]',
+    audioSrc: "/audio/tour/09-tutorial.mp3",
     area: "Ajuda",
     title: "9. Reabra este guia quando quiser",
     description:

@@ -99,4 +99,23 @@ describe("SpotlightTour", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(loadTourState().completed).toBe(true);
   });
+
+  it("exibe controles de narração quando há audioSrc e alterna silenciar", async () => {
+    const user = userEvent.setup();
+    const steps: SpotlightStep[] = [
+      {
+        id: "audio-step",
+        target: '[data-tour="a"]',
+        title: "Passo narrado",
+        description: "Com áudio estático.",
+        audioSrc: "/audio/tour/01-prompt.mp3",
+      },
+    ];
+
+    render(<SpotlightTour open steps={steps} onClose={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "Ouvir" })).toBeTruthy();
+    const muteBtn = screen.getByRole("button", { name: "Silenciar" });
+    await user.click(muteBtn);
+    expect(screen.getByRole("button", { name: "Ativar voz" })).toBeTruthy();
+  });
 });
