@@ -17,28 +17,34 @@ type StudioTab = "canvas" | "chat" | "rag";
 
 const STUDIO_MODELS: readonly ModelOption[] = [
   {
-    id: "openai/gpt-4o-mini",
-    label: "GPT-4o mini",
+    id: "~openai/gpt-luna-latest",
+    label: "GPT Luna Latest",
     provider: "OpenAI",
-    pricing: { prompt: 0.00000015, completion: 0.0000006, contextLength: 128_000 },
+    pricing: { prompt: 0.0000001, completion: 0.0000005, contextLength: 1_050_000 },
   },
   {
-    id: "google/gemini-2.0-flash-001",
-    label: "Gemini 2.0 Flash",
-    provider: "Google",
-    pricing: { prompt: 0.0000001, completion: 0.0000004, contextLength: 1_000_000 },
-  },
-  {
-    id: "anthropic/claude-3.5-haiku",
-    label: "Claude 3.5 Haiku",
+    id: "~anthropic/claude-haiku-latest",
+    label: "Claude Haiku Latest",
     provider: "Anthropic",
-    pricing: { prompt: 0.0000008, completion: 0.000004, contextLength: 200_000 },
+    pricing: { prompt: 0.0000001, completion: 0.0000005, contextLength: 1_000_000 },
   },
   {
-    id: "deepseek/deepseek-chat-v3-0324",
-    label: "DeepSeek V3",
+    id: "~deepseek/deepseek-flash-latest",
+    label: "DeepSeek Flash Latest",
     provider: "DeepSeek",
-    pricing: { prompt: 0.00000027, completion: 0.0000011, contextLength: 128_000 },
+    pricing: { prompt: 0.000000034, completion: 0.0000006, contextLength: 1_048_576 },
+  },
+  {
+    id: "qwen/qwen4-35b-a3b",
+    label: "Qwen4 35B A3B",
+    provider: "Qwen",
+    pricing: { prompt: 0.00000002, completion: 0.00000015, contextLength: 1_048_576 },
+  },
+  {
+    id: "~google/gemini-flash-latest",
+    label: "Gemini Flash Latest",
+    provider: "Google",
+    pricing: { prompt: 0.0000015, completion: 0.0000075, contextLength: 1_048_576 },
   },
 ];
 
@@ -58,7 +64,7 @@ const STUDIO_TOUR_STEPS: readonly SpotlightStep[] = [
     area: "Chat ao vivo",
     title: "2. Teste respostas reais da OpenRouter",
     description:
-      "Clique aqui para conversar em streaming SSE usando a chave protegida no servidor, alternar entre modelos (GPT-4o mini, Gemini, Claude e DeepSeek) e acompanhar TTFT, tokens e custo.",
+      "Clique aqui para conversar em streaming SSE usando a chave protegida no servidor, alternar entre GPT Luna Latest, Claude Haiku Latest, DeepSeek Flash Latest, Qwen4 35B e Gemini Flash Latest, e acompanhar TTFT, tokens e custo.",
     shortcut: "Enter",
   },
   {
@@ -189,7 +195,7 @@ function StudioShell({ onLogout, showLogout }: { onLogout: () => void; showLogou
         <div className="min-h-0 flex-1 overflow-hidden p-gutter">
           <ChatPanel
             endpoint="/v1/chat/completions"
-            model="openai/gpt-4o-mini"
+            model="~openai/gpt-luna-latest"
             models={STUDIO_MODELS}
             className="mx-auto h-full max-w-4xl"
           />

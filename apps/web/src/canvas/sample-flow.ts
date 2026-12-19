@@ -49,7 +49,8 @@ export const sampleNodes: StudioNode[] = [
     position: { x: 560, y: 80 },
     state: "running",
     data: {
-      model: "openai/gpt-4o-mini",
+      model: "~openai/gpt-luna-latest",
+      fallbackModels: ["~anthropic/claude-haiku-latest", "~deepseek/deepseek-flash-latest"],
       temperature: 0.7,
       maxTokens: 1024,
       stream: true,
