@@ -1,5 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadTourState } from "./onboarding-tour.tsx";
 import { computePopoverPosition, type SpotlightStep, SpotlightTour } from "./spotlight-tour.tsx";
@@ -52,6 +53,61 @@ describe("computePopoverPosition", () => {
     expect(pos.placement).toBe("center");
     expect(pos.left).toBeGreaterThan(0);
     expect(pos.top).toBeGreaterThan(0);
+  });
+
+  it("escolhe right sem sobrepor card nem NodeDrawer quando o balão é alto em 1280x720", () => {
+    const card = makeRect(290, 160, 220, 110);
+    const drawer = makeRect(56, 960, 320, 664);
+    const size = { width: 376, height: 480 };
+    const pos = computePopoverPosition(card, { width: 1280, height: 720 }, size, drawer);
+
+    expect(pos.placement).toBe("right");
+    expect(pos.left).toBeGreaterThanOrEqual(card.right + 14);
+    expect(pos.left + size.width).toBeLessThanOrEqual(drawer.left - 16);
+    expect(pos.top).toBeGreaterThanOrEqual(16);
+    expect(pos.top + size.height).toBeLessThanOrEqual(720 - 16);
+    expect(pos.arrowOffset).toBeDefined();
+  });
+
+  it("escolhe left quando o card está à direita perto do NodeDrawer em 1280x720", () => {
+    const card = makeRect(280, 620, 220, 110);
+    const drawer = makeRect(56, 960, 320, 664);
+    const size = { width: 376, height: 460 };
+    const pos = computePopoverPosition(card, { width: 1280, height: 720 }, size, drawer);
+
+    expect(pos.placement).toBe("left");
+    expect(pos.left + size.width).toBeLessThanOrEqual(card.left - 14);
+    expect(pos.left).toBeGreaterThanOrEqual(16);
+    expect(pos.top).toBeGreaterThanOrEqual(16);
+    expect(pos.top + size.height).toBeLessThanOrEqual(720 - 16);
+  });
+
+  it("posiciona à esquerda do status-popover no passo 8 sem sobreposição", () => {
+    const statusBtn = makeRect(12, 1030, 110, 32);
+    const statusPopover = makeRect(64, 976, 288, 180);
+    const size = { width: 376, height: 280 };
+    const pos = computePopoverPosition(
+      statusBtn,
+      { width: 1280, height: 720 },
+      size,
+      statusPopover,
+    );
+
+    expect(pos.placement).toBe("left");
+    expect(pos.left + size.width).toBeLessThanOrEqual(statusPopover.left - 16);
+    expect(pos.top).toBeGreaterThanOrEqual(16);
+    expect(pos.top + size.height).toBeLessThanOrEqual(720 - 16);
+  });
+
+  it("clampa estritamente na viewport mesmo quando o balão é muito alto para telas pequenas", () => {
+    const card = makeRect(200, 300, 220, 110);
+    const size = { width: 376, height: 560 };
+    const pos = computePopoverPosition(card, { width: 800, height: 600 }, size);
+
+    expect(pos.top).toBeGreaterThanOrEqual(16);
+    expect(pos.top + size.height).toBeLessThanOrEqual(600 - 16);
+    expect(pos.left).toBeGreaterThanOrEqual(16);
+    expect(pos.left + size.width).toBeLessThanOrEqual(800 - 16);
   });
 });
 
@@ -162,5 +218,43 @@ describe("SpotlightTour", () => {
     expect(onStepChange).toHaveBeenCalledWith(steps[0], 0);
     await user.click(screen.getByRole("button", { name: "Próximo" }));
     expect(onStepChange).toHaveBeenCalledWith(steps[1], 1);
+  });
+
+  it("sincroniza bidirecionalmente quando stepIndex controlado muda por clique externo em card", async () => {
+    const user = userEvent.setup();
+    const onStepChange = vi.fn();
+
+    function ControlledHarness() {
+      const [index, setIndex] = useState(0);
+      return (
+        <div>
+          <button type="button" data-tour="a" onClick={() => setIndex(0)}>
+            Card A
+          </button>
+          <button type="button" data-tour="b" onClick={() => setIndex(1)}>
+            Card B
+          </button>
+          <SpotlightTour
+            open
+            steps={SAMPLE_STEPS}
+            stepIndex={index}
+            onStepIndexChange={setIndex}
+            onStepChange={onStepChange}
+            onClose={vi.fn()}
+          />
+        </div>
+      );
+    }
+
+    render(<ControlledHarness />);
+    expect(screen.getByText("Primeiro passo")).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "Card B" }));
+    expect(screen.getByText("Segundo passo")).toBeTruthy();
+    expect(onStepChange).toHaveBeenLastCalledWith(SAMPLE_STEPS[1], 1);
+
+    await user.click(screen.getByRole("button", { name: "Ir para passo 1: Primeiro passo" }));
+    expect(screen.getByText("Primeiro passo")).toBeTruthy();
+    expect(onStepChange).toHaveBeenLastCalledWith(SAMPLE_STEPS[0], 0);
   });
 });

@@ -14,6 +14,7 @@ import {
   type ReactFlowState,
   useEdgesState,
   useKeyPress,
+  useNodesInitialized,
   useNodesState,
   useReactFlow,
   useStore,
@@ -125,6 +126,106 @@ function CanvasNavigation() {
   );
 }
 
+export type CanvasFocusRequest = {
+  /** Nó a selecionar (`null` limpa a seleção). */
+  id: string | null;
+  /** Contador monotônico para reaplicar seleção/enquadramento mesmo no mesmo `id`. */
+  seq: number;
+  /** Quando `true` (padrão), enquadra o nó na área visível do canvas à esquerda do painel. */
+  autoFrame?: boolean;
+};
+
+/**
+ * Enquadra o nó focado pelo tutorial na área visível do canvas (já descontando a largura do
+ * NodeDrawer), posicionando o card no terço esquerdo para que o balão flutuante e o painel
+ * lateral convivam sem sobreposição em 1280x720 e 1920x1080.
+ */
+const TourViewportController = memo(function TourViewportController({
+  focusRequest,
+}: {
+  focusRequest?: CanvasFocusRequest;
+}) {
+  const { getInternalNode, getNode, getZoom, setCenter } = useReactFlow<
+    StudioFlowNode,
+    StudioFlowEdge
+  >();
+  const nodesInitialized = useNodesInitialized();
+  const lastHandledSeq = useRef(0);
+
+  useEffect(() => {
+    if (!nodesInitialized || !focusRequest?.id) return;
+    if (focusRequest.seq === lastHandledSeq.current) return;
+    lastHandledSeq.current = focusRequest.seq;
+
+    const targetId = focusRequest.id;
+    const forceFrame = focusRequest.autoFrame !== false;
+    let raf1 = 0;
+    let raf2 = 0;
+    let cancelled = false;
+
+    const frame = () => {
+      if (cancelled) return;
+      const flowEl = document.querySelector<HTMLElement>(".react-flow");
+      const nodeEl = flowEl
+        ? [...flowEl.querySelectorAll<HTMLElement>(".react-flow__node")].find(
+            (el) => el.dataset.id === targetId,
+          )
+        : undefined;
+      if (!forceFrame && flowEl && nodeEl) {
+        const flowRect = flowEl.getBoundingClientRect();
+        const nodeRect = nodeEl.getBoundingClientRect();
+        const margin = 24;
+        const alreadyVisible =
+          nodeRect.width > 0 &&
+          nodeRect.height > 0 &&
+          nodeRect.left >= flowRect.left + margin &&
+          nodeRect.right <= flowRect.right - margin &&
+          nodeRect.top >= flowRect.top + margin &&
+          nodeRect.bottom <= flowRect.bottom - margin;
+        if (alreadyVisible) return;
+      }
+
+      const internal = getInternalNode(targetId);
+      const node = internal ?? getNode(targetId);
+      if (!node) return;
+
+      const pos = internal?.internals.positionAbsolute ?? node.position;
+      const width = node.measured?.width ?? 220;
+      const height = node.measured?.height ?? 110;
+      const cx = pos.x + width / 2;
+      const cy = pos.y + height / 2;
+      const currentZoom = getZoom();
+      const zoom = Math.max(0.88, Math.min(1, currentZoom || 0.95));
+
+      const flowRect = flowEl?.getBoundingClientRect();
+      const canvasW = flowRect && flowRect.width > 0 ? flowRect.width : 960;
+      const canvasH = flowRect && flowRect.height > 0 ? flowRect.height : 660;
+      const desiredX = Math.max(
+        (width * zoom) / 2 + 40,
+        Math.min(canvasW * 0.28, canvasW / 2 - 120),
+      );
+      const desiredY = canvasH * 0.44;
+      const centerX = cx + (canvasW / 2 - desiredX) / zoom;
+      const centerY = cy + (canvasH / 2 - desiredY) / zoom;
+
+      void setCenter(centerX, centerY, { zoom, duration: 220 });
+    };
+
+    // Aguarda 2 frames para o NodeDrawer montar e o flex do ReactFlow assentar a nova largura.
+    raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(frame);
+    });
+
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(raf1);
+      window.cancelAnimationFrame(raf2);
+    };
+  }, [focusRequest, nodesInitialized, getInternalNode, getNode, getZoom, setCenter]);
+
+  return null;
+});
+
 export type StudioCanvasProps = {
   /** Fluxo inicial; depois da montagem o estado é do canvas (mudar a prop não recarrega). */
   initialNodes?: StudioNode[];
@@ -138,6 +239,10 @@ export type StudioCanvasProps = {
   autoSaveDelayMs?: number;
   /** Seleção controlada externamente (ex.: tutorial interativo); `undefined` mantém livre. */
   focusedNodeId?: string | null;
+  /** Requisição explícita de seleção + auto-enquadramento (preferida pelo tutorial). */
+  focusRequest?: CanvasFocusRequest;
+  /** Notifica quando o usuário clica ou começa a arrastar um nó diretamente no canvas. */
+  onNodeSelect?: (nodeId: string) => void;
 };
 
 /** O porquê da recusa enquanto a ligação em arraste está sobre uma porta que não a aceita. */
@@ -196,6 +301,8 @@ export function StudioCanvas({
   draftStorage,
   autoSaveDelayMs,
   focusedNodeId,
+  focusRequest,
+  onNodeSelect,
 }: StudioCanvasProps) {
   // Execução fora do estado do React Flow: uma transição renderiza só o nó (e as arestas e o
   // ponto do mini-mapa) dela, nunca o canvas inteiro.
@@ -313,12 +420,31 @@ export function StudioCanvas({
     (id: string) => setNodes((all) => all.map((n) => ({ ...n, selected: n.id === id }))),
     [setNodes],
   );
+  const onNodeSelectRef = useRef(onNodeSelect);
+  useLayoutEffect(() => {
+    onNodeSelectRef.current = onNodeSelect;
+  });
+  const handleNodeInteract = useCallback(
+    (_event: unknown, node: StudioFlowNode) => onNodeSelectRef.current?.(node.id),
+    [],
+  );
+
+  const effectiveFocusId = focusRequest !== undefined ? focusRequest.id : focusedNodeId;
   useEffect(() => {
-    if (focusedNodeId === undefined) return;
-    setNodes((all) =>
-      all.map((n) => ({ ...n, selected: focusedNodeId !== null && n.id === focusedNodeId })),
-    );
-  }, [focusedNodeId, setNodes]);
+    const targetId = focusRequest !== undefined ? focusRequest.id : focusedNodeId;
+    if (targetId === undefined) return;
+    setNodes((all) => {
+      const alreadyMatches =
+        targetId === null
+          ? all.every((n) => !n.selected)
+          : all.every((n) => Boolean(n.selected) === (n.id === targetId));
+      if (alreadyMatches) return all;
+      return all.map((n) => ({
+        ...n,
+        selected: targetId !== null && n.id === targetId,
+      }));
+    });
+  }, [focusRequest, focusedNodeId, setNodes]);
   const saveConfig = useCallback(
     (id: string, config: Record<string, unknown>) =>
       setNodes((all) => all.map((n) => (n.id === id ? { ...n, data: { ...n.data, config } } : n))),
@@ -371,6 +497,8 @@ export function StudioCanvas({
             panActivationKeyCode={PAN_KEY}
             nodesDraggable={!panning}
             zoomOnDoubleClick={false}
+            onNodeClick={onNodeSelect ? handleNodeInteract : undefined}
+            onNodeDragStart={onNodeSelect ? handleNodeInteract : undefined}
             onDoubleClick={(event) => {
               const onPane = (event.target as Element).classList.contains("react-flow__pane");
               if (onPane) setInsertAt({ x: event.clientX, y: event.clientY });
@@ -379,6 +507,7 @@ export function StudioCanvas({
           >
             <Background variant={BackgroundVariant.Dots} gap={16} />
             <CanvasNavigation />
+            <TourViewportController focusRequest={focusRequest} />
             <Toolbar
               {...{ onAddNode: openPaletteAtCenter, opening, onGroup: groupSelected, groupError }}
               canGroup={selected.length >= 2}
@@ -397,6 +526,7 @@ export function StudioCanvas({
             onClose={closeDrawer}
             onExpandSubgraph={expandModule}
             lintIssues={nodeLint}
+            autoFocusTitle={effectiveFocusId === undefined}
           />
         </div>
       </NodeErrorActionProvider>

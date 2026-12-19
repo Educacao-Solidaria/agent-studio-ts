@@ -120,6 +120,8 @@ export type NodeDrawerProps = {
   onClose: (id: string) => void;
   onExpandSubgraph?: (id: string) => void;
   lintIssues?: readonly PipelineLintDiagnostic[];
+  /** Move foco para o título ao abrir (desligado quando o tour guiado está conduzindo). */
+  autoFocusTitle?: boolean;
 };
 
 /** Comparação do memo do painel: ele só lê id, tipo e config do nó; posição e medida não contam. */
@@ -128,6 +130,7 @@ export const sameDrawerProps = (a: NodeDrawerProps, b: NodeDrawerProps) =>
   a.onClose === b.onClose &&
   a.onExpandSubgraph === b.onExpandSubgraph &&
   a.lintIssues === b.lintIssues &&
+  a.autoFocusTitle === b.autoFocusTitle &&
   a.node?.id === b.node?.id &&
   a.node?.type === b.node?.type &&
   a.node?.data.config === b.node?.data.config;
@@ -145,14 +148,15 @@ export function NodeDrawer({
   onClose,
   onExpandSubgraph,
   lintIssues,
+  autoFocusTitle = true,
 }: NodeDrawerProps) {
   const [drafts, setDrafts] = useState<Record<string, { base: unknown; draft: Draft }>>({});
   const titleId = useId();
   const title = useRef<HTMLHeadingElement>(null);
   const id = node?.id;
   useEffect(() => {
-    if (id !== undefined) title.current?.focus();
-  }, [id]);
+    if (id !== undefined && autoFocusTitle) title.current?.focus();
+  }, [id, autoFocusTitle]);
   if (!node) return null;
 
   const nodeId = node.id;

@@ -2,7 +2,7 @@ import { useCallback, useState } from "react";
 import { parseAuthConfig } from "./auth/auth-gate.ts";
 import { LoginGate } from "./auth/login-gate.tsx";
 import { sampleEdges, sampleNodes } from "./canvas/sample-flow.ts";
-import { StudioCanvas } from "./canvas/studio-canvas.tsx";
+import { type CanvasFocusRequest, StudioCanvas } from "./canvas/studio-canvas.tsx";
 import { ChatPanel } from "./chat/chat-panel.tsx";
 import type { ModelOption } from "./chat/model-selector.tsx";
 import { BACKEND_SERVICES } from "./components/backend-services.ts";
@@ -175,48 +175,97 @@ const authConfig = parseAuthConfig({
 });
 
 const CARD_STEP_IDS = new Set(["prompt", "cache", "rag", "gateway", "eval"]);
+const CARD_STEP_INDEX = new Map<string, number>(
+  STUDIO_TOUR_STEPS.flatMap((step, index) =>
+    CARD_STEP_IDS.has(step.id) ? [[step.id, index]] : [],
+  ),
+);
+
+function tabForStep(step: SpotlightStep | undefined): StudioTab {
+  if (step?.id === "chat") return "chat";
+  if (step?.id === "rag-tab") return "rag";
+  return "canvas";
+}
 
 function StudioShell({ onLogout, showLogout }: { onLogout: () => void; showLogout: boolean }) {
-  const [tab, setTab] = useState<StudioTab>("canvas");
-  const [showStatus, setShowStatus] = useState(false);
-  const [tourOpen, setTourOpen] = useState(() => !loadTourState().completed);
+  const [initialTour] = useState(() => {
+    const saved = loadTourState();
+    const stepIndex = Math.max(0, Math.min(STUDIO_TOUR_STEPS.length - 1, saved.step));
+    const open = !saved.completed;
+    const step = STUDIO_TOUR_STEPS[stepIndex];
+    const cardId = open && step && CARD_STEP_IDS.has(step.id) ? step.id : null;
+    return {
+      open,
+      stepIndex,
+      tab: open ? tabForStep(step) : ("canvas" as StudioTab),
+      showStatus: open && step?.id === "status",
+      focusRequest: open
+        ? ({ id: cardId, seq: 1, autoFrame: true } satisfies CanvasFocusRequest)
+        : undefined,
+    };
+  });
+
+  const [tab, setTab] = useState<StudioTab>(initialTour.tab);
+  const [showStatus, setShowStatus] = useState(initialTour.showStatus);
+  const [tourOpen, setTourOpen] = useState(initialTour.open);
+  const [tourStepIndex, setTourStepIndex] = useState(initialTour.stepIndex);
   const [tourKey, setTourKey] = useState(0);
-  const [tourNodeId, setTourNodeId] = useState<string | null | undefined>(undefined);
+  const [focusRequest, setFocusRequest] = useState<CanvasFocusRequest | undefined>(
+    initialTour.focusRequest,
+  );
   const connectivity = useConnectivity(BACKEND_SERVICES);
   const upCount = connectivity.up.length;
 
-  const handleTourStepChange = useCallback((step: SpotlightStep) => {
+  const handleTourNavigate = useCallback((nextIndex: number) => {
+    const clamped = Math.max(0, Math.min(STUDIO_TOUR_STEPS.length - 1, nextIndex));
+    const step = STUDIO_TOUR_STEPS[clamped];
+    if (!step) return;
+    setTourStepIndex(clamped);
     if (CARD_STEP_IDS.has(step.id)) {
       setTab("canvas");
       setShowStatus(false);
-      setTourNodeId(step.id);
+      setFocusRequest((prev) => ({ id: step.id, seq: (prev?.seq ?? 0) + 1, autoFrame: true }));
     } else if (step.id === "chat") {
       setTab("chat");
       setShowStatus(false);
-      setTourNodeId(null);
+      setFocusRequest((prev) => ({ id: null, seq: (prev?.seq ?? 0) + 1, autoFrame: false }));
     } else if (step.id === "rag-tab") {
       setTab("rag");
       setShowStatus(false);
-      setTourNodeId(null);
+      setFocusRequest((prev) => ({ id: null, seq: (prev?.seq ?? 0) + 1, autoFrame: false }));
     } else if (step.id === "status") {
       setShowStatus(true);
     } else {
       setTab("canvas");
       setShowStatus(false);
-      setTourNodeId(null);
+      setFocusRequest((prev) => ({ id: null, seq: (prev?.seq ?? 0) + 1, autoFrame: false }));
     }
   }, []);
+
+  const handleCanvasNodeSelect = useCallback(
+    (nodeId: string) => {
+      if (!tourOpen) return;
+      const idx = CARD_STEP_INDEX.get(nodeId);
+      if (idx === undefined || idx === tourStepIndex) return;
+      setShowStatus(false);
+      setTourStepIndex(idx);
+      saveTourState({ step: idx, completed: false });
+      setFocusRequest((prev) => ({ id: nodeId, seq: (prev?.seq ?? 0) + 1, autoFrame: false }));
+    },
+    [tourOpen, tourStepIndex],
+  );
 
   const closeTour = useCallback(() => {
     setTourOpen(false);
     setShowStatus(false);
-    setTourNodeId(undefined);
+    setFocusRequest(undefined);
   }, []);
 
   const reopenTour = () => {
     setTab("canvas");
     setShowStatus(false);
-    setTourNodeId("prompt");
+    setTourStepIndex(0);
+    setFocusRequest((prev) => ({ id: "prompt", seq: (prev?.seq ?? 0) + 1, autoFrame: true }));
     saveTourState({ step: 0, completed: false });
     setTourKey((k) => k + 1);
     setTourOpen(true);
@@ -296,7 +345,8 @@ function StudioShell({ onLogout, showLogout }: { onLogout: () => void; showLogou
             initialNodes={sampleNodes}
             initialEdges={sampleEdges}
             draftId="studio-default"
-            focusedNodeId={tourNodeId}
+            focusRequest={focusRequest}
+            onNodeSelect={handleCanvasNodeSelect}
           />
         </div>
       ) : tab === "chat" ? (
@@ -316,7 +366,8 @@ function StudioShell({ onLogout, showLogout }: { onLogout: () => void; showLogou
         key={tourKey}
         steps={STUDIO_TOUR_STEPS}
         open={tourOpen}
-        onStepChange={handleTourStepChange}
+        stepIndex={tourStepIndex}
+        onStepIndexChange={handleTourNavigate}
         onClose={closeTour}
       />
     </main>
