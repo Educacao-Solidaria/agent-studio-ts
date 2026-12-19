@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { cn } from "../lib/cn.ts";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { saveTourState, type TourStep } from "./onboarding-tour.tsx";
 import { Badge } from "./ui/badge.tsx";
 import { Button } from "./ui/button.tsx";
@@ -7,6 +6,8 @@ import { Button } from "./ui/button.tsx";
 export type SpotlightStep = TourStep & {
   /** Seletor CSS do elemento focado na interface (ex.: `[data-tour="tab-chat"]`). */
   target: string;
+  /** Segundo seletor iluminado junto ao principal (ex.: painel lateral `NodeDrawer`). */
+  secondaryTarget?: string;
   /** Lista opcional explicando cada campo/configuração do card focado. */
   items?: readonly string[];
   /** Caminho estático do áudio narrado (ex.: `/audio/tour/01-prompt.mp3`). */
@@ -30,19 +31,20 @@ const clamp = (value: number, min: number, max: number) =>
 const hasSize = (rect: DOMRect | null): rect is DOMRect =>
   rect !== null && rect.width > 0 && rect.height > 0;
 
-/** Calcula a posição do balão flutuante em volta do elemento focado, preso à viewport. */
+/** Calcula a posição do balão flutuante em volta do elemento focado, evitando `avoidRect`. */
 export function computePopoverPosition(
   rect: DOMRect | null,
   viewport: { width: number; height: number },
   popoverSize: { width: number; height: number } = DEFAULT_POPOVER,
+  avoidRect: DOMRect | null = null,
 ): PopoverPosition {
   const width = Math.min(popoverSize.width, Math.max(240, viewport.width - EDGE_MARGIN * 2));
   const height = popoverSize.height;
-  const centerLeft = clamp(
-    (viewport.width - width) / 2,
-    EDGE_MARGIN,
-    viewport.width - width - EDGE_MARGIN,
-  );
+  const maxRight =
+    hasSize(avoidRect) && avoidRect.left >= width + EDGE_MARGIN * 2
+      ? avoidRect.left - EDGE_MARGIN - width
+      : viewport.width - width - EDGE_MARGIN;
+  const centerLeft = clamp((viewport.width - width) / 2, EDGE_MARGIN, maxRight);
   const centerTop = clamp(
     (viewport.height - height) / 2,
     EDGE_MARGIN,
@@ -59,7 +61,7 @@ export function computePopoverPosition(
   }
 
   const idealLeft = rect.left + rect.width / 2 - width / 2;
-  const left = clamp(idealLeft, EDGE_MARGIN, viewport.width - width - EDGE_MARGIN);
+  const left = clamp(idealLeft, EDGE_MARGIN, maxRight);
   const belowTop = rect.bottom + SPOTLIGHT_PAD + POPOVER_GAP;
   const aboveTop = rect.top - SPOTLIGHT_PAD - POPOVER_GAP - height;
 
@@ -80,23 +82,34 @@ export type SpotlightTourProps = {
   steps: readonly SpotlightStep[];
   open: boolean;
   onClose: () => void;
+  onStepChange?: (step: SpotlightStep, index: number) => void;
   initialStep?: number;
 };
 
 /**
  * Tutorial guiado estilo coachmark/spotlight: escurece a interface, recorta o foco no
- * elemento explicado e exibe um balão flutuante com navegação por botões e teclado.
+ * elemento explicado (e opcionalmente no painel lateral) e exibe um balão flutuante.
  */
-export function SpotlightTour({ steps, open, onClose, initialStep = 0 }: SpotlightTourProps) {
+export function SpotlightTour({
+  steps,
+  open,
+  onClose,
+  onStepChange,
+  initialStep = 0,
+}: SpotlightTourProps) {
+  const maskId = useId();
   const maxIdx = Math.max(0, steps.length - 1);
   const [stepIndex, setStepIndex] = useState(() => clamp(initialStep, 0, maxIdx));
   const [targetRect, setTargetRect] = useState<DOMRect | null>(null);
+  const [secondaryRect, setSecondaryRect] = useState<DOMRect | null>(null);
   const [muted, setMuted] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const mutedRef = useRef(muted);
   mutedRef.current = muted;
+  const onStepChangeRef = useRef(onStepChange);
+  onStepChangeRef.current = onStepChange;
   const [viewport, setViewport] = useState(() => ({
     width: typeof window !== "undefined" ? window.innerWidth : 1280,
     height: typeof window !== "undefined" ? window.innerHeight : 720,
@@ -208,17 +221,28 @@ export function SpotlightTour({ steps, open, onClose, initialStep = 0 }: Spotlig
     };
   }, [open, current?.audioSrc, playCurrent, stopAudio]);
 
+  useEffect(() => {
+    if (!open || !current) return;
+    onStepChangeRef.current?.(current, stepIndex);
+  }, [open, current, stepIndex]);
+
   useLayoutEffect(() => {
     if (!open || !current) return;
     const measure = () => {
       setViewport({ width: window.innerWidth, height: window.innerHeight });
       const el = document.querySelector(current.target);
       setTargetRect(el ? el.getBoundingClientRect() : null);
+      const sec = current.secondaryTarget ? document.querySelector(current.secondaryTarget) : null;
+      setSecondaryRect(sec ? sec.getBoundingClientRect() : null);
     };
     measure();
+    const raf = window.requestAnimationFrame(measure);
+    const retry = window.setTimeout(measure, 120);
     window.addEventListener("resize", measure);
     window.addEventListener("scroll", measure, true);
     return () => {
+      window.cancelAnimationFrame(raf);
+      window.clearTimeout(retry);
       window.removeEventListener("resize", measure);
       window.removeEventListener("scroll", measure, true);
     };
@@ -227,13 +251,20 @@ export function SpotlightTour({ steps, open, onClose, initialStep = 0 }: Spotlig
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const inField =
+        target !== null &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable);
       if (event.key === "Escape") {
         event.preventDefault();
         finish();
-      } else if (event.key === "ArrowRight" && stepIndex < maxIdx) {
+      } else if (!inField && event.key === "ArrowRight" && stepIndex < maxIdx) {
         event.preventDefault();
         goTo(stepIndex + 1);
-      } else if (event.key === "ArrowLeft" && stepIndex > 0) {
+      } else if (!inField && event.key === "ArrowLeft" && stepIndex > 0) {
         event.preventDefault();
         goTo(stepIndex - 1);
       }
@@ -246,59 +277,111 @@ export function SpotlightTour({ steps, open, onClose, initialStep = 0 }: Spotlig
 
   const isLast = stepIndex >= maxIdx;
   const rectValid = hasSize(targetRect);
+  const secondaryValid = hasSize(secondaryRect);
   const coversMost =
     rectValid &&
     targetRect.width >= viewport.width * 0.85 &&
     targetRect.height >= viewport.height * 0.65;
-  const popover = computePopoverPosition(targetRect, viewport);
+  const popover = computePopoverPosition(
+    targetRect,
+    viewport,
+    DEFAULT_POPOVER,
+    secondaryValid ? secondaryRect : null,
+  );
+  const padRect = (r: DOMRect, pad = SPOTLIGHT_PAD) => ({
+    x: Math.max(0, r.left - pad),
+    y: Math.max(0, r.top - pad),
+    width: r.width + pad * 2,
+    height: r.height + pad * 2,
+  });
+  const primaryBox = rectValid
+    ? coversMost
+      ? {
+          x: targetRect.left + 10,
+          y: targetRect.top + 10,
+          width: Math.max(0, targetRect.width - 20),
+          height: Math.max(0, targetRect.height - 20),
+        }
+      : padRect(targetRect)
+    : null;
+  const secondaryBox = secondaryValid ? padRect(secondaryRect, 4) : null;
 
   return (
-    <div className="fixed inset-0 z-50">
-      {/* Camada que impede cliques acidentais na interface enquanto o tutorial está aberto */}
-      <div className="fixed inset-0" aria-hidden="true" />
+    <div className="pointer-events-none fixed inset-0 z-50">
+      <svg
+        data-testid={primaryBox ? "spotlight-hole" : "spotlight-backdrop"}
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 h-full w-full"
+        width={viewport.width}
+        height={viewport.height}
+      >
+        <defs>
+          <mask id={maskId}>
+            <rect x="0" y="0" width="100%" height="100%" fill="white" />
+            {primaryBox ? (
+              <rect
+                x={primaryBox.x}
+                y={primaryBox.y}
+                width={primaryBox.width}
+                height={primaryBox.height}
+                rx="10"
+                fill="black"
+              />
+            ) : null}
+            {secondaryBox ? (
+              <rect
+                x={secondaryBox.x}
+                y={secondaryBox.y}
+                width={secondaryBox.width}
+                height={secondaryBox.height}
+                rx="10"
+                fill="black"
+              />
+            ) : null}
+          </mask>
+        </defs>
+        <rect
+          x="0"
+          y="0"
+          width="100%"
+          height="100%"
+          fill="rgba(0, 0, 0, 0.72)"
+          mask={`url(#${maskId})`}
+        />
+      </svg>
 
-      {rectValid && !coversMost ? (
+      {primaryBox ? (
         <div
-          data-testid="spotlight-hole"
           aria-hidden="true"
-          className="pointer-events-none fixed rounded-lg ring-2 ring-primary transition-all duration-200"
+          className="pointer-events-none fixed rounded-[10px] ring-2 ring-primary transition-all duration-200"
           style={{
-            top: Math.max(0, targetRect.top - SPOTLIGHT_PAD),
-            left: Math.max(0, targetRect.left - SPOTLIGHT_PAD),
-            width: targetRect.width + SPOTLIGHT_PAD * 2,
-            height: targetRect.height + SPOTLIGHT_PAD * 2,
-            boxShadow: "0 0 0 9999px rgba(0, 0, 0, 0.72)",
+            top: primaryBox.y,
+            left: primaryBox.x,
+            width: primaryBox.width,
+            height: primaryBox.height,
           }}
         />
-      ) : (
+      ) : null}
+
+      {secondaryBox ? (
         <div
-          data-testid="spotlight-backdrop"
+          data-testid="spotlight-secondary"
           aria-hidden="true"
-          className={cn(
-            "pointer-events-none fixed rounded-xl ring-2 ring-primary/80 transition-all duration-200",
-          )}
-          style={
-            rectValid
-              ? {
-                  top: targetRect.top + 10,
-                  left: targetRect.left + 10,
-                  width: Math.max(0, targetRect.width - 20),
-                  height: Math.max(0, targetRect.height - 20),
-                  boxShadow: "0 0 0 9999px rgba(0, 0, 0, 0.72)",
-                }
-              : {
-                  inset: 0,
-                  backgroundColor: "rgba(0, 0, 0, 0.72)",
-                }
-          }
+          className="pointer-events-none fixed rounded-[10px] ring-2 ring-primary/80 transition-all duration-200"
+          style={{
+            top: secondaryBox.y,
+            left: secondaryBox.x,
+            width: secondaryBox.width,
+            height: secondaryBox.height,
+          }}
         />
-      )}
+      ) : null}
 
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Tour guiado do Agent Studio"
-        className="fixed z-10 grid max-h-[min(32rem,calc(100vh-2rem))] w-[min(26rem,calc(100vw-2rem))] gap-3 overflow-y-auto rounded-xl border border-border bg-surface p-4 shadow-2xl"
+        className="pointer-events-auto fixed z-10 grid max-h-[min(32rem,calc(100vh-2rem))] w-[min(26rem,calc(100vw-2rem))] gap-3 overflow-y-auto rounded-xl border border-border bg-surface p-4 shadow-2xl"
         style={{ top: popover.top, left: popover.left }}
       >
         <header className="flex flex-wrap items-center justify-between gap-2">

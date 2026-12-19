@@ -118,4 +118,49 @@ describe("SpotlightTour", () => {
     await user.click(muteBtn);
     expect(screen.getByRole("button", { name: "Ativar voz" })).toBeTruthy();
   });
+
+  it("chama onStepChange e evita cobrir o painel lateral em secondaryTarget", async () => {
+    const user = userEvent.setup();
+    const onStepChange = vi.fn();
+    const pos = computePopoverPosition(
+      makeRect(180, 900, 220, 120),
+      { width: 1280, height: 720 },
+      { width: 416, height: 300 },
+      makeRect(64, 960, 320, 656),
+    );
+    expect(pos.left + 416).toBeLessThanOrEqual(960 - 16);
+
+    const steps: SpotlightStep[] = [
+      {
+        id: "prompt",
+        target: '[data-tour="a"]',
+        secondaryTarget: '[data-tour="drawer"]',
+        title: "Card Prompt",
+        description: "Com painel aberto.",
+      },
+      {
+        id: "cache",
+        target: '[data-tour="b"]',
+        title: "Card Cache",
+        description: "Segundo card.",
+      },
+    ];
+
+    render(
+      <div>
+        <button type="button" data-tour="a">
+          Prompt
+        </button>
+        <button type="button" data-tour="b">
+          Cache
+        </button>
+        <aside data-tour="drawer">Painel</aside>
+        <SpotlightTour open steps={steps} onStepChange={onStepChange} onClose={vi.fn()} />
+      </div>,
+    );
+
+    expect(onStepChange).toHaveBeenCalledWith(steps[0], 0);
+    await user.click(screen.getByRole("button", { name: "Próximo" }));
+    expect(onStepChange).toHaveBeenCalledWith(steps[1], 1);
+  });
 });

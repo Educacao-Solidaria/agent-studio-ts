@@ -136,6 +136,8 @@ export type StudioCanvasProps = {
   draftId?: string;
   draftStorage?: DraftStorage;
   autoSaveDelayMs?: number;
+  /** Seleção controlada externamente (ex.: tutorial interativo); `undefined` mantém livre. */
+  focusedNodeId?: string | null;
 };
 
 /** O porquê da recusa enquanto a ligação em arraste está sobre uma porta que não a aceita. */
@@ -193,6 +195,7 @@ export function StudioCanvas({
   draftId,
   draftStorage,
   autoSaveDelayMs,
+  focusedNodeId,
 }: StudioCanvasProps) {
   // Execução fora do estado do React Flow: uma transição renderiza só o nó (e as arestas e o
   // ponto do mini-mapa) dela, nunca o canvas inteiro.
@@ -310,6 +313,12 @@ export function StudioCanvas({
     (id: string) => setNodes((all) => all.map((n) => ({ ...n, selected: n.id === id }))),
     [setNodes],
   );
+  useEffect(() => {
+    if (focusedNodeId === undefined) return;
+    setNodes((all) =>
+      all.map((n) => ({ ...n, selected: focusedNodeId !== null && n.id === focusedNodeId })),
+    );
+  }, [focusedNodeId, setNodes]);
   const saveConfig = useCallback(
     (id: string, config: Record<string, unknown>) =>
       setNodes((all) => all.map((n) => (n.id === id ? { ...n, data: { ...n.data, config } } : n))),

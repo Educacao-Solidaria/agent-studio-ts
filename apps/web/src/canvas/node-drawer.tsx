@@ -182,6 +182,7 @@ export function NodeDrawer({
 
   return (
     <aside
+      data-tour="node-drawer"
       aria-labelledby={titleId}
       onKeyDown={(event) => event.key === "Escape" && close()}
       className="flex w-80 shrink-0 animate-fade-in flex-col gap-4 overflow-y-auto border-l bg-surface p-gutter text-surface-foreground"

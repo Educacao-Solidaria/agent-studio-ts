@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { parseAuthConfig } from "./auth/auth-gate.ts";
 import { LoginGate } from "./auth/login-gate.tsx";
 import { sampleEdges, sampleNodes } from "./canvas/sample-flow.ts";
@@ -46,6 +46,7 @@ const STUDIO_TOUR_STEPS: readonly SpotlightStep[] = [
   {
     id: "prompt",
     target: '[data-id="prompt"]',
+    secondaryTarget: '[data-tour="node-drawer"]',
     audioSrc: "/audio/tour/01-prompt.mp3",
     area: "Card 1/5 · Entrada",
     title: "1. Card Prompt",
@@ -59,6 +60,7 @@ const STUDIO_TOUR_STEPS: readonly SpotlightStep[] = [
   {
     id: "cache",
     target: '[data-id="cache"]',
+    secondaryTarget: '[data-tour="node-drawer"]',
     audioSrc: "/audio/tour/02-cache.mp3",
     area: "Card 2/5 · Rust",
     title: "2. Card Cache semântico",
@@ -75,6 +77,7 @@ const STUDIO_TOUR_STEPS: readonly SpotlightStep[] = [
   {
     id: "rag",
     target: '[data-id="rag"]',
+    secondaryTarget: '[data-tour="node-drawer"]',
     audioSrc: "/audio/tour/03-rag.mp3",
     area: "Card 3/5 · Python / pgvector",
     title: "3. Card RAG híbrido",
@@ -91,6 +94,7 @@ const STUDIO_TOUR_STEPS: readonly SpotlightStep[] = [
   {
     id: "gateway",
     target: '[data-id="gateway"]',
+    secondaryTarget: '[data-tour="node-drawer"]',
     audioSrc: "/audio/tour/04-gateway.mp3",
     area: "Card 4/5 · Go / OpenRouter",
     title: "4. Card Gateway",
@@ -108,6 +112,7 @@ const STUDIO_TOUR_STEPS: readonly SpotlightStep[] = [
   {
     id: "eval",
     target: '[data-id="eval"]',
+    secondaryTarget: '[data-tour="node-drawer"]',
     audioSrc: "/audio/tour/05-eval.mp3",
     area: "Card 5/5 · Qualidade",
     title: "5. Card Avaliação",
@@ -141,6 +146,7 @@ const STUDIO_TOUR_STEPS: readonly SpotlightStep[] = [
   {
     id: "status",
     target: '[data-tour="status-btn"]',
+    secondaryTarget: '[data-tour="status-popover"]',
     audioSrc: "/audio/tour/08-status.mp3",
     area: "Saúde ao vivo",
     title: "8. Monitore os 3 serviços em tempo real",
@@ -168,16 +174,49 @@ const authConfig = parseAuthConfig({
   VITE_STUDIO_AUTH_HASH: readEnv("VITE_STUDIO_AUTH_HASH"),
 });
 
+const CARD_STEP_IDS = new Set(["prompt", "cache", "rag", "gateway", "eval"]);
+
 function StudioShell({ onLogout, showLogout }: { onLogout: () => void; showLogout: boolean }) {
   const [tab, setTab] = useState<StudioTab>("canvas");
   const [showStatus, setShowStatus] = useState(false);
   const [tourOpen, setTourOpen] = useState(() => !loadTourState().completed);
   const [tourKey, setTourKey] = useState(0);
+  const [tourNodeId, setTourNodeId] = useState<string | null | undefined>(undefined);
   const connectivity = useConnectivity(BACKEND_SERVICES);
   const upCount = connectivity.up.length;
 
+  const handleTourStepChange = useCallback((step: SpotlightStep) => {
+    if (CARD_STEP_IDS.has(step.id)) {
+      setTab("canvas");
+      setShowStatus(false);
+      setTourNodeId(step.id);
+    } else if (step.id === "chat") {
+      setTab("chat");
+      setShowStatus(false);
+      setTourNodeId(null);
+    } else if (step.id === "rag-tab") {
+      setTab("rag");
+      setShowStatus(false);
+      setTourNodeId(null);
+    } else if (step.id === "status") {
+      setShowStatus(true);
+    } else {
+      setTab("canvas");
+      setShowStatus(false);
+      setTourNodeId(null);
+    }
+  }, []);
+
+  const closeTour = useCallback(() => {
+    setTourOpen(false);
+    setShowStatus(false);
+    setTourNodeId(undefined);
+  }, []);
+
   const reopenTour = () => {
     setTab("canvas");
+    setShowStatus(false);
+    setTourNodeId("prompt");
     saveTourState({ step: 0, completed: false });
     setTourKey((k) => k + 1);
     setTourOpen(true);
@@ -241,7 +280,10 @@ function StudioShell({ onLogout, showLogout }: { onLogout: () => void; showLogou
         </div>
 
         {showStatus ? (
-          <div className="absolute top-full right-gutter z-30 mt-2 w-72 rounded-lg border border-border bg-surface p-3 shadow-lg">
+          <div
+            data-tour="status-popover"
+            className="absolute top-full right-gutter z-30 mt-2 w-72 rounded-lg border border-border bg-surface p-3 shadow-lg"
+          >
             <ServiceStatus services={BACKEND_SERVICES} connectivity={connectivity} />
           </div>
         ) : null}
@@ -254,6 +296,7 @@ function StudioShell({ onLogout, showLogout }: { onLogout: () => void; showLogou
             initialNodes={sampleNodes}
             initialEdges={sampleEdges}
             draftId="studio-default"
+            focusedNodeId={tourNodeId}
           />
         </div>
       ) : tab === "chat" ? (
@@ -273,7 +316,8 @@ function StudioShell({ onLogout, showLogout }: { onLogout: () => void; showLogou
         key={tourKey}
         steps={STUDIO_TOUR_STEPS}
         open={tourOpen}
-        onClose={() => setTourOpen(false)}
+        onStepChange={handleTourStepChange}
+        onClose={closeTour}
       />
     </main>
   );
