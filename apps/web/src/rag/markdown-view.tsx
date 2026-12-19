@@ -145,7 +145,7 @@ function renderInline(text: string): ReactNode[] {
       (raw.startsWith("__") && raw.endsWith("__"))
     ) {
       nodes.push(
-        <strong key={key} className="font-semibold text-foreground">
+        <strong key={key} className="font-bold text-foreground">
           {renderInline(raw.slice(2, -2))}
         </strong>,
       );
@@ -362,7 +362,7 @@ export function MarkdownView({ content, className }: { content: string; classNam
               return (
                 <h3
                   key={block.id}
-                  className="mt-5 mb-2 border-border/70 border-b pb-1.5 font-semibold text-base text-foreground tracking-tight first:mt-0"
+                  className="mt-5 mb-2.5 border-border border-b pb-2 font-bold text-foreground text-lg tracking-tight first:mt-0"
                 >
                   {renderInline(block.text)}
                 </h3>
@@ -372,7 +372,7 @@ export function MarkdownView({ content, className }: { content: string; classNam
               return (
                 <h4
                   key={block.id}
-                  className="mt-4 mb-1.5 font-semibold text-[15px] text-foreground tracking-tight first:mt-0"
+                  className="mt-5 mb-2 font-bold text-[15px] text-foreground tracking-tight first:mt-0"
                 >
                   {renderInline(block.text)}
                 </h4>
@@ -381,7 +381,7 @@ export function MarkdownView({ content, className }: { content: string; classNam
             return (
               <h5
                 key={block.id}
-                className="mt-3.5 mb-1 font-semibold text-foreground text-sm first:mt-0"
+                className="mt-4 mb-1.5 font-bold text-foreground text-sm first:mt-0"
               >
                 {renderInline(block.text)}
               </h5>

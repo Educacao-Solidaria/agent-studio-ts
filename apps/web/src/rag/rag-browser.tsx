@@ -201,7 +201,7 @@ export function RagBrowser({
               ))}
             </select>
           )}
-          <div className="relative min-w-56 flex-1 sm:flex-none">
+          <div className="relative min-w-56 flex-1 sm:w-72 sm:flex-none">
             <label htmlFor={`${uid}-q`} className="sr-only">
               Filtrar documentos e chunks
             </label>
@@ -316,7 +316,7 @@ export function RagBrowser({
                           )}
                           <span
                             className={cn(
-                              "min-w-0 max-w-44 truncate rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground",
+                              "min-w-0 max-w-64 truncate rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground",
                               selected && "bg-background/80 text-foreground",
                             )}
                             title={item.chunk.id}
@@ -377,7 +377,7 @@ export function RagBrowser({
                         </Badge>
                       )}
                       <span
-                        className="max-w-48 truncate rounded bg-muted px-2 py-0.5 font-mono text-[11px] text-muted-foreground"
+                        className="max-w-64 truncate rounded bg-muted px-2 py-0.5 font-mono text-[11px] text-muted-foreground"
                         title={activeItem.chunk.id}
                       >
                         {activeItem.chunk.id}
