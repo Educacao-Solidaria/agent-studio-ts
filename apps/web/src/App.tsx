@@ -40,12 +40,6 @@ const STUDIO_MODELS: readonly ModelOption[] = [
     provider: "Qwen",
     pricing: { prompt: 0.00000002, completion: 0.00000015, contextLength: 1_048_576 },
   },
-  {
-    id: "~google/gemini-flash-latest",
-    label: "Gemini Flash Latest",
-    provider: "Google",
-    pricing: { prompt: 0.0000015, completion: 0.0000075, contextLength: 1_048_576 },
-  },
 ];
 
 const STUDIO_TOUR_STEPS: readonly SpotlightStep[] = [
@@ -64,7 +58,7 @@ const STUDIO_TOUR_STEPS: readonly SpotlightStep[] = [
     area: "Chat ao vivo",
     title: "2. Teste respostas reais da OpenRouter",
     description:
-      "Clique aqui para conversar em streaming SSE usando a chave protegida no servidor, alternar entre GPT Luna Latest, Claude Haiku Latest, DeepSeek Flash Latest, Qwen4 35B e Gemini Flash Latest, e acompanhar TTFT, tokens e custo.",
+      "Clique aqui para conversar em streaming SSE usando a chave protegida no servidor, alternar entre GPT Luna Latest, Claude Haiku Latest, DeepSeek Flash Latest e Qwen4 35B, e acompanhar TTFT, tokens e custo.",
     shortcut: "Enter",
   },
   {
