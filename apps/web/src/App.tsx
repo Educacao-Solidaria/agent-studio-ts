@@ -7,13 +7,9 @@ import { ChatPanel } from "./chat/chat-panel.tsx";
 import type { ModelOption } from "./chat/model-selector.tsx";
 import { BACKEND_SERVICES } from "./components/backend-services.ts";
 import { useConnectivity } from "./components/offline-banner.tsx";
-import {
-  loadTourState,
-  OnboardingTour,
-  saveTourState,
-  type TourStep,
-} from "./components/onboarding-tour.tsx";
+import { loadTourState, saveTourState } from "./components/onboarding-tour.tsx";
 import { ServiceStatus } from "./components/service-status.tsx";
+import { type SpotlightStep, SpotlightTour } from "./components/spotlight-tour.tsx";
 import { Button } from "./components/ui/button.tsx";
 import { RagWorkspace } from "./rag/rag-workspace.tsx";
 
@@ -46,36 +42,48 @@ const STUDIO_MODELS: readonly ModelOption[] = [
   },
 ];
 
-const STUDIO_TOUR_STEPS: TourStep[] = [
+const STUDIO_TOUR_STEPS: readonly SpotlightStep[] = [
   {
     id: "canvas",
+    target: '[data-tour="canvas-area"]',
     area: "Fluxo (Canvas)",
-    title: "1. Entenda o pipeline visual",
+    title: "1. Pipeline visual pré-configurado",
     description:
-      "Este fluxo já vem pré-configurado: Prompt → Cache semântico (Rust) e RAG híbrido (Python/pgvector) → Gateway OpenRouter (Go) → Avaliação. Clique em qualquer nó para editar seus parâmetros.",
+      "Aqui você monta e edita o fluxo completo: Prompt → Cache semântico (Rust) e RAG híbrido (Python/pgvector) → Gateway OpenRouter (Go) → Avaliação. Clique em qualquer nó para ver seus parâmetros reais.",
     shortcut: "Ctrl+K",
   },
   {
     id: "chat",
+    target: '[data-tour="tab-chat"]',
     area: "Chat ao vivo",
-    title: "2. Converse direto com a OpenRouter",
+    title: "2. Teste respostas reais da OpenRouter",
     description:
-      "Abra a aba Chat ao vivo para testar respostas em streaming SSE usando a chave configurada no servidor (sem expor o segredo no navegador), com TTFT, tokens e custo estimados.",
+      "Clique aqui para conversar em streaming SSE usando a chave protegida no servidor, alternar entre modelos (GPT-4o mini, Gemini, Claude e DeepSeek) e acompanhar TTFT, tokens e custo.",
     shortcut: "Enter",
   },
   {
     id: "rag",
+    target: '[data-tour="tab-rag"]',
     area: "Base RAG",
-    title: "3. Indexe e busque documentos",
+    title: "3. Indexe e busque seus documentos",
     description:
-      "Na aba Base RAG você pode enviar arquivos .md, .txt ou .json e testar a busca híbrida (vetorial + lexical com RRF). Já indexamos um guia de exemplo para você testar com 1 clique.",
+      "Envie arquivos .md, .txt ou .json para o PostgreSQL/pgvector e teste a busca híbrida (vetorial + texto com RRF). Já indexamos um guia de exemplo para você testar com 1 clique.",
   },
   {
-    id: "health",
+    id: "status",
+    target: '[data-tour="status-btn"]',
     area: "Saúde ao vivo",
-    title: "4. Monitore os 3 serviços",
+    title: "4. Monitore os 3 serviços em tempo real",
     description:
-      "No canto superior direito (botão Status), acompanhe em tempo real se Gateway (Go), Cache semântico (Rust) e RAG (Python) estão respondendo normalmente.",
+      "Este indicador mostra se Gateway (Go), Cache semântico (Rust) e RAG (Python) estão respondendo normalmente.",
+  },
+  {
+    id: "tutorial",
+    target: '[data-tour="tutorial-btn"]',
+    area: "Ajuda",
+    title: "5. Reabra este guia quando quiser",
+    description:
+      "Se precisar rever qualquer etapa, basta clicar em Tutorial aqui no topo. Bom teste!",
   },
 ];
 
@@ -98,9 +106,10 @@ function StudioShell({ onLogout, showLogout }: { onLogout: () => void; showLogou
   const upCount = connectivity.up.length;
 
   const reopenTour = () => {
+    setTab("canvas");
     saveTourState({ step: 0, completed: false });
-    setTourOpen(true);
     setTourKey((k) => k + 1);
+    setTourOpen(true);
   };
 
   return (
@@ -113,6 +122,7 @@ function StudioShell({ onLogout, showLogout }: { onLogout: () => void; showLogou
 
         <nav aria-label="Áreas do Agent Studio" className="flex items-center gap-1">
           <Button
+            data-tour="tab-canvas"
             variant={tab === "canvas" ? "primary" : "ghost"}
             size="sm"
             aria-pressed={tab === "canvas"}
@@ -121,6 +131,7 @@ function StudioShell({ onLogout, showLogout }: { onLogout: () => void; showLogou
             Fluxo (Canvas)
           </Button>
           <Button
+            data-tour="tab-chat"
             variant={tab === "chat" ? "primary" : "ghost"}
             size="sm"
             aria-pressed={tab === "chat"}
@@ -129,6 +140,7 @@ function StudioShell({ onLogout, showLogout }: { onLogout: () => void; showLogou
             Chat ao vivo
           </Button>
           <Button
+            data-tour="tab-rag"
             variant={tab === "rag" ? "primary" : "ghost"}
             size="sm"
             aria-pressed={tab === "rag"}
@@ -139,10 +151,15 @@ function StudioShell({ onLogout, showLogout }: { onLogout: () => void; showLogou
         </nav>
 
         <div className="flex items-center gap-2">
-          <Button variant="secondary" size="sm" onClick={() => setShowStatus((prev) => !prev)}>
+          <Button
+            data-tour="status-btn"
+            variant="secondary"
+            size="sm"
+            onClick={() => setShowStatus((prev) => !prev)}
+          >
             Status ({upCount}/{BACKEND_SERVICES.length})
           </Button>
-          <Button variant="ghost" size="sm" onClick={reopenTour}>
+          <Button data-tour="tutorial-btn" variant="ghost" size="sm" onClick={reopenTour}>
             Tutorial
           </Button>
           {showLogout ? (
@@ -159,24 +176,15 @@ function StudioShell({ onLogout, showLogout }: { onLogout: () => void; showLogou
         ) : null}
       </header>
 
-      {tourOpen ? (
-        <div className="border-b bg-background px-gutter py-2">
-          <OnboardingTour
-            key={tourKey}
-            steps={STUDIO_TOUR_STEPS}
-            defaultOpen={true}
-            onComplete={() => setTourOpen(false)}
+      {tab === "canvas" ? (
+        <div data-tour="canvas-area" className="relative flex min-h-0 flex-1 flex-col">
+          <StudioCanvas
+            className="min-h-0 flex-1"
+            initialNodes={sampleNodes}
+            initialEdges={sampleEdges}
+            draftId="studio-default"
           />
         </div>
-      ) : null}
-
-      {tab === "canvas" ? (
-        <StudioCanvas
-          className="min-h-0 flex-1"
-          initialNodes={sampleNodes}
-          initialEdges={sampleEdges}
-          draftId="studio-default"
-        />
       ) : tab === "chat" ? (
         <div className="min-h-0 flex-1 overflow-hidden p-gutter">
           <ChatPanel
@@ -189,6 +197,13 @@ function StudioShell({ onLogout, showLogout }: { onLogout: () => void; showLogou
       ) : (
         <RagWorkspace />
       )}
+
+      <SpotlightTour
+        key={tourKey}
+        steps={STUDIO_TOUR_STEPS}
+        open={tourOpen}
+        onClose={() => setTourOpen(false)}
+      />
     </main>
   );
 }
