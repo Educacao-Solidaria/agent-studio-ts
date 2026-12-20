@@ -1,4 +1,12 @@
-import { type FormEvent, type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import {
+  type FormEvent,
+  type KeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import type { ChatMessage, ToolCall } from "../../../../src/types/domain.ts";
 import type { SSEEvent } from "../../../../src/types/sse.ts";
 import { Icon } from "../components/icons.tsx";
@@ -6,6 +14,7 @@ import { Button } from "../components/ui/button.tsx";
 import { Textarea } from "../components/ui/textarea.tsx";
 import { cn } from "../lib/cn.ts";
 import { redactor } from "../lib/redact.ts";
+import { looksLikeRawCode } from "./artifacts.ts";
 import {
   CacheBadge,
   CacheSavingsSummary,
@@ -48,6 +57,8 @@ export type ChatPanelProps = {
   models?: readonly ModelOption[];
   /** Notifica troca de modelo no seletor. */
   onModelChange?: (model: string) => void;
+  /** Instrução de sistema opcional (ex.: modo estudo ou atendimento local). */
+  systemPrompt?: string;
   /** Citações RAG opcionais para exibição inline e modal de detalhes. */
   citations?: readonly RagCitation[];
   /** Histórico inicial (útil para restauração de sessão ou stories). */
@@ -62,6 +73,14 @@ export type ChatPanelProps = {
   typewriter?: boolean;
   /** Notifica alterações no histórico de mensagens. */
   onMessagesChange?: (messages: readonly ChatMessage[]) => void;
+  /** Callback opcional ao clicar em "Abrir no editor" em um bloco de código. */
+  onOpenCode?: (messageId: string, blockIndex: number) => void;
+  /** Conteúdo extra no cabeçalho (ex.: botão para alternar o visualizador lateral). */
+  headerExtra?: ReactNode;
+  /** Ações rápidas exibidas abaixo do estado vazio. */
+  emptyActions?: ReactNode;
+  /** Sugestão externa para preencher o campo de mensagem (ex.: chip inicial). */
+  prefill?: { text: string; id: number } | null;
   className?: string;
 };
 
@@ -85,15 +104,51 @@ function mergeToolCall(
   return prev;
 }
 
+function CopyResponseButton({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  const timerRef = useRef<number | undefined>(undefined);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== undefined) window.clearTimeout(timerRef.current);
+    };
+  }, []);
+
+  async function handleCopy() {
+    try {
+      await navigator.clipboard?.writeText(text);
+      setCopied(true);
+      if (timerRef.current !== undefined) window.clearTimeout(timerRef.current);
+      timerRef.current = window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      setCopied(false);
+    }
+  }
+
+  return (
+    <button
+      type="button"
+      aria-label="Copiar resposta"
+      onClick={() => void handleCopy()}
+      className="ml-auto inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-medium text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <Icon name={copied ? "success" : "copy"} size={12} />
+      {copied ? "Copiado" : "Copiar"}
+    </button>
+  );
+}
+
 /**
- * Painel de chat interativo conectado ao gateway SSE: histórico virtualizado, texto em streaming
- * com efeito typewriter, contador de TTFT/tokens/custo, exportação e controles acessíveis.
+ * Painel de chat interativo conectado ao gateway SSE: visual calmo estilo Antigravity, histórico
+ * virtualizado, Markdown completo em streaming, destaque de código, métricas de TTFT/tokens/custo
+ * e integração bidirecional com o visualizador lateral de arquivos.
  */
 export function ChatPanel({
   endpoint = "/v1/chat/completions",
   model = "openrouter/mock-model",
   models,
   onModelChange,
+  systemPrompt,
   citations,
   initialMessages = [],
   headers,
@@ -101,6 +156,10 @@ export function ChatPanel({
   initialError = null,
   typewriter = true,
   onMessagesChange,
+  onOpenCode,
+  headerExtra,
+  emptyActions,
+  prefill,
   className,
 }: ChatPanelProps) {
   const headingId = useId();
@@ -118,6 +177,7 @@ export function ChatPanel({
   const [feedback, setFeedback] = useState<Record<string, FeedbackEntry>>(() => loadFeedback());
   const rawEvents = useRawEvents();
   const seq = useRef(initialMessages.length);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const onChangeRef = useRef(onMessagesChange);
   onChangeRef.current = onMessagesChange;
 
@@ -134,6 +194,12 @@ export function ChatPanel({
   useEffect(() => {
     onChangeRef.current?.(messages);
   }, [messages]);
+
+  useEffect(() => {
+    if (!prefill) return;
+    setDraft(prefill.text);
+    textareaRef.current?.focus();
+  }, [prefill]);
 
   const sendMessage = async () => {
     const prompt = draft.trim();
@@ -163,15 +229,19 @@ export function ChatPanel({
 
     const measure = ttft.start();
     const metricsRun = metrics.start();
-    const body = JSON.stringify({
-      model: selectedModel,
-      stream: true,
-      messages: history.map((m) => ({
+    const payloadMessages = [
+      ...(systemPrompt?.trim() ? [{ role: "system" as const, content: systemPrompt.trim() }] : []),
+      ...history.map((m) => ({
         role: m.role,
         content: m.content,
         ...(m.toolCalls?.length ? { tool_calls: m.toolCalls } : {}),
         ...(m.toolCallId ? { tool_call_id: m.toolCallId } : {}),
       })),
+    ];
+    const body = JSON.stringify({
+      model: selectedModel,
+      stream: true,
+      messages: payloadMessages,
     });
     const reqHeaders = { "Content-Type": "application/json", ...headers };
 
@@ -273,13 +343,13 @@ export function ChatPanel({
       ref={stream.scopeRef}
       aria-labelledby={headingId}
       className={cn(
-        "flex h-full min-h-0 flex-col rounded-lg border border-border bg-background text-foreground",
+        "flex h-full min-h-0 min-w-0 flex-col bg-background text-foreground",
         className,
       )}
     >
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b bg-surface px-4 py-2.5">
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-border border-b bg-surface px-4 py-2">
         <div className="flex min-w-0 items-center gap-2">
-          <h2 id={headingId} className="font-semibold text-sm">
+          <h2 id={headingId} className="shrink-0 font-semibold text-sm">
             Chat do Agente
           </h2>
           <ModelSelector
@@ -293,7 +363,8 @@ export function ChatPanel({
             }}
           />
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {headerExtra}
           <RawModeToggle raw={raw} onChange={setRaw} />
           <ExportChat messages={messages} />
           <Button
@@ -310,17 +381,21 @@ export function ChatPanel({
       {raw ? (
         <RawEventLog events={rawEvents.events} className="min-h-0 flex-1 px-4 py-3" />
       ) : visibleMessages.length === 0 ? (
-        <div className="flex min-h-0 flex-1 items-center justify-center p-6">
-          <p className="text-center text-muted-foreground text-sm">
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 overflow-y-auto p-6">
+          <div className="flex size-11 items-center justify-center rounded-xl border border-border bg-surface text-primary">
+            <Icon name="agent" size={22} />
+          </div>
+          <p className="max-w-md text-center text-muted-foreground text-sm">
             Envie uma mensagem para testar o fluxo conectado ao gateway.
           </p>
+          {emptyActions}
         </div>
       ) : (
         <VirtualMessages
           items={visibleMessages}
           getKey={(m) => m.id}
           label="Histórico de mensagens"
-          className="min-h-0 flex-1 px-4 py-3"
+          className="min-h-0 flex-1 px-4 py-4"
         >
           {(item) => {
             const isUser = item.role === "user";
@@ -331,71 +406,98 @@ export function ChatPanel({
               : msgIndex >= 0
                 ? citationsForTurn(messages, msgIndex)
                 : [];
+            const isRawCodeUser = isUser && looksLikeRawCode(item.content);
             return (
               <article
                 aria-label={isUser ? "Mensagem do usuário" : "Resposta do agente"}
-                className={cn("mb-3 flex flex-col", isUser ? "items-end" : "items-start")}
+                className={cn("mb-5 flex min-w-0 flex-col", isUser ? "items-end" : "items-start")}
               >
-                <div
-                  className={cn(
-                    "max-w-[85%] rounded-lg px-3.5 py-2.5 text-sm shadow-xs",
-                    isUser
-                      ? "bg-primary text-primary-foreground"
-                      : "w-full border border-border bg-surface text-foreground",
-                  )}
-                >
-                  {isUser ? (
-                    <p className="whitespace-pre-wrap">{item.content}</p>
-                  ) : item.role === "tool" ? (
+                {isUser ? (
+                  <div className="max-w-[90%] min-w-0 overflow-hidden rounded-2xl rounded-tr-sm border border-border bg-muted px-4 py-3 text-foreground text-sm">
+                    {isRawCodeUser && onOpenCode ? (
+                      <div className="grid gap-2">
+                        <div className="flex items-center justify-between gap-2 border-border/70 border-b pb-1.5">
+                          <span className="inline-flex items-center gap-1.5 font-medium font-mono text-[11px] text-muted-foreground">
+                            <Icon name="code" size={12} />
+                            Código enviado
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => onOpenCode(item.id, 0)}
+                            className="inline-flex items-center gap-1 rounded border border-border bg-background px-2 py-0.5 font-medium text-[11px] text-foreground transition-colors hover:bg-accent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            <Icon name="fileCode" size={12} />
+                            Abrir no editor
+                          </button>
+                        </div>
+                        <pre className="max-h-56 overflow-auto whitespace-pre font-mono text-foreground text-xs leading-relaxed">
+                          {item.content}
+                        </pre>
+                      </div>
+                    ) : (
+                      <p className="whitespace-pre-wrap break-words leading-relaxed">
+                        {item.content}
+                      </p>
+                    )}
+                  </div>
+                ) : item.role === "tool" ? (
+                  <div className="w-full min-w-0">
                     <ToolCallCard
                       id={item.toolCallId}
                       name={item.toolCallId ?? "tool"}
                       status="success"
                       result={item.content}
                     />
-                  ) : (
-                    <div className="grid gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className="font-medium text-muted-foreground text-xs">Agente</span>
-                        {!isLive && <CacheBadge outcome={cacheOutcome(item, baseline)} />}
-                      </div>
-                      {item.toolCalls && item.toolCalls.length > 0 && (
-                        <ToolCallCards
-                          toolCalls={item.toolCalls}
-                          results={toolResults}
-                          streaming={isLive}
-                        />
-                      )}
-                      {(item.content || isLive || !item.toolCalls?.length) && (
-                        <StreamingText
-                          text={item.content}
-                          streaming={isLive}
-                          instant={!typewriter || !isLive}
-                          citations={msgCitations}
-                          onCitationClick={setActiveCitation}
-                        />
-                      )}
-                      {!isLive && msgCitations.length > 0 && (
-                        <RagCitationList citations={msgCitations} onSelect={setActiveCitation} />
-                      )}
-                      {!isLive && (
-                        <FeedbackWidget
-                          messageId={item.id}
-                          value={feedback[item.id]}
-                          onChange={(entry) => {
-                            setFeedback((prev) => {
-                              const next = { ...prev };
-                              if (entry) next[item.id] = entry;
-                              else delete next[item.id];
-                              saveFeedback(next);
-                              return next;
-                            });
-                          }}
-                        />
-                      )}
+                  </div>
+                ) : (
+                  <div className="grid w-full min-w-0 gap-2.5 px-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex size-5 items-center justify-center rounded-md bg-accent text-accent-foreground">
+                        <Icon name="agent" size={13} />
+                      </span>
+                      <span className="font-semibold text-foreground text-xs">Agente</span>
+                      {!isLive && <CacheBadge outcome={cacheOutcome(item, baseline)} />}
+                      {!isLive && item.content && <CopyResponseButton text={item.content} />}
                     </div>
-                  )}
-                </div>
+                    {item.toolCalls && item.toolCalls.length > 0 && (
+                      <ToolCallCards
+                        toolCalls={item.toolCalls}
+                        results={toolResults}
+                        streaming={isLive}
+                      />
+                    )}
+                    {(item.content || isLive || !item.toolCalls?.length) && (
+                      <StreamingText
+                        text={item.content}
+                        streaming={isLive}
+                        instant={!typewriter || !isLive}
+                        citations={msgCitations}
+                        onCitationClick={setActiveCitation}
+                        onOpenCode={
+                          onOpenCode ? (_c, _l, idx) => onOpenCode(item.id, idx) : undefined
+                        }
+                      />
+                    )}
+                    {!isLive && msgCitations.length > 0 && (
+                      <RagCitationList citations={msgCitations} onSelect={setActiveCitation} />
+                    )}
+                    {!isLive && (
+                      <FeedbackWidget
+                        messageId={item.id}
+                        value={feedback[item.id]}
+                        onChange={(entry) => {
+                          setFeedback((prev) => {
+                            const next = { ...prev };
+                            if (entry) next[item.id] = entry;
+                            else delete next[item.id];
+                            saveFeedback(next);
+                            return next;
+                          });
+                        }}
+                      />
+                    )}
+                  </div>
+                )}
               </article>
             );
           }}
@@ -411,9 +513,32 @@ export function ChatPanel({
         </p>
       )}
 
-      <footer className="grid gap-2 border-t bg-surface px-4 py-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-3">
+      <footer className="grid shrink-0 gap-2 border-border border-t bg-surface px-4 py-2.5">
+        <form
+          onSubmit={onSubmit}
+          className="flex items-end gap-2 rounded-xl border border-border bg-background p-2 focus-within:ring-2 focus-within:ring-ring"
+        >
+          <Textarea
+            ref={textareaRef}
+            aria-label="Mensagem para o agente"
+            rows={2}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={onKeyDown}
+            placeholder="Digite sua mensagem (Enter envia, Shift+Enter quebra linha)..."
+            className="min-h-11 resize-none border-0 bg-transparent px-2 py-1 focus-visible:ring-0"
+          />
+          {stream.streaming ? (
+            <StopButton onStop={stream.stop} />
+          ) : (
+            <Button type="submit" size="sm" className="h-9 shrink-0" disabled={!draft.trim()}>
+              <Icon name="run" size={14} />
+              Enviar
+            </Button>
+          )}
+        </form>
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <TtftIndicator state={ttft.state} />
             <StreamMetricsBar state={metrics.state} />
             <CacheSavingsSummary summary={cacheSummary(messages)} />
@@ -427,25 +552,6 @@ export function ChatPanel({
           </div>
           <CompletionSoundToggle sound={sound} />
         </div>
-        <form onSubmit={onSubmit} className="flex items-end gap-2">
-          <Textarea
-            aria-label="Mensagem para o agente"
-            rows={2}
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={onKeyDown}
-            placeholder="Digite sua mensagem (Enter envia, Shift+Enter quebra linha)..."
-            className="min-h-11 resize-none"
-          />
-          {stream.streaming ? (
-            <StopButton onStop={stream.stop} />
-          ) : (
-            <Button type="submit" size="md" disabled={!draft.trim()}>
-              <Icon name="run" size={16} />
-              Enviar
-            </Button>
-          )}
-        </form>
       </footer>
 
       <RagCitationDialog citation={activeCitation} onClose={() => setActiveCitation(null)} />

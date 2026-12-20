@@ -7,7 +7,14 @@ import { Input } from "../components/ui/input.tsx";
 import { Textarea } from "../components/ui/textarea.tsx";
 import { cn } from "../lib/cn.ts";
 import { NODE_LABELS, type StudioFlowNode } from "./flow.ts";
-import { type Draft, type Field, formFor, fromDraft, toDraft } from "./node-forms.ts";
+import {
+  type Draft,
+  type Field,
+  formFor,
+  fromDraft,
+  nodeDescriptionFor,
+  toDraft,
+} from "./node-forms.ts";
 import type { PipelineLintDiagnostic } from "./pipeline-linter.ts";
 import { PromptTemplateEditor } from "./prompt-editor.tsx";
 import { getSubgraphDefinition } from "./subgraphs.ts";
@@ -29,7 +36,20 @@ const check = (label: string, checked: boolean, set: (on: boolean) => void, requ
 
 function FieldInput({ field, value, onChange, onSyncVariables }: FieldInputProps) {
   const id = useId();
-  if (field.kind === "checkbox") return check(field.label, value === true, onChange);
+  const hintId = useId();
+  const hint = field.hint ? (
+    <p id={hintId} className="text-muted-foreground text-xs leading-relaxed">
+      {field.hint}
+    </p>
+  ) : null;
+  if (field.kind === "checkbox") {
+    return (
+      <div className="grid gap-1">
+        {check(field.label, value === true, onChange)}
+        {hint}
+      </div>
+    );
+  }
   if (field.kind === "options") {
     const chosen = Array.isArray(value) ? value : [];
     // "Ao menos uma": enquanto nenhuma está marcada, todas são `required`.
@@ -37,17 +57,19 @@ function FieldInput({ field, value, onChange, onSyncVariables }: FieldInputProps
     const toggle = (option: string) => (on: boolean) =>
       onChange(on ? [...chosen, option] : chosen.filter((item) => item !== option));
     return (
-      <fieldset className="grid gap-1">
+      <fieldset className="grid gap-1" aria-describedby={field.hint ? hintId : undefined}>
         <legend className="mb-1 text-sm">{field.label}</legend>
         {Object.entries(field.options).map(([v, text]) =>
           check(text, chosen.includes(v), toggle(v), required),
         )}
+        {hint}
       </fieldset>
     );
   }
   const props = {
     id,
     required: field.required,
+    "aria-describedby": field.hint ? hintId : undefined,
     value: typeof value === "string" ? value : "",
     onChange: (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
       onChange(e.target.value),
@@ -86,6 +108,7 @@ function FieldInput({ field, value, onChange, onSyncVariables }: FieldInputProps
     <div className="grid gap-1 text-sm">
       <label htmlFor={id}>{field.label}</label>
       {control}
+      {hint}
     </div>
   );
 }
@@ -97,6 +120,8 @@ export type NodeDrawerProps = {
   onClose: (id: string) => void;
   onExpandSubgraph?: (id: string) => void;
   lintIssues?: readonly PipelineLintDiagnostic[];
+  /** Move foco para o título ao abrir (desligado quando o tour guiado está conduzindo). */
+  autoFocusTitle?: boolean;
 };
 
 /** Comparação do memo do painel: ele só lê id, tipo e config do nó; posição e medida não contam. */
@@ -105,6 +130,7 @@ export const sameDrawerProps = (a: NodeDrawerProps, b: NodeDrawerProps) =>
   a.onClose === b.onClose &&
   a.onExpandSubgraph === b.onExpandSubgraph &&
   a.lintIssues === b.lintIssues &&
+  a.autoFocusTitle === b.autoFocusTitle &&
   a.node?.id === b.node?.id &&
   a.node?.type === b.node?.type &&
   a.node?.data.config === b.node?.data.config;
@@ -122,19 +148,21 @@ export function NodeDrawer({
   onClose,
   onExpandSubgraph,
   lintIssues,
+  autoFocusTitle = true,
 }: NodeDrawerProps) {
   const [drafts, setDrafts] = useState<Record<string, { base: unknown; draft: Draft }>>({});
   const titleId = useId();
   const title = useRef<HTMLHeadingElement>(null);
   const id = node?.id;
   useEffect(() => {
-    if (id !== undefined) title.current?.focus();
-  }, [id]);
+    if (id !== undefined && autoFocusTitle) title.current?.focus();
+  }, [id, autoFocusTitle]);
   if (!node) return null;
 
   const nodeId = node.id;
   const close = () => onClose(nodeId);
   const fields = formFor(node.type);
+  const nodeDescription = nodeDescriptionFor(node.type);
   const subgraph = node.type === "custom" ? getSubgraphDefinition(node) : null;
   const base = node.data.config;
   const saved = toDraft(base, fields);
@@ -158,6 +186,7 @@ export function NodeDrawer({
 
   return (
     <aside
+      data-tour="node-drawer"
       aria-labelledby={titleId}
       onKeyDown={(event) => event.key === "Escape" && close()}
       className="flex w-80 shrink-0 animate-fade-in flex-col gap-4 overflow-y-auto border-l bg-surface p-gutter text-surface-foreground"
@@ -173,6 +202,11 @@ export function NodeDrawer({
           <Icon name="close" />
         </Button>
       </div>
+      {!subgraph && nodeDescription ? (
+        <p className="rounded-md border border-border bg-background/60 p-2.5 text-muted-foreground text-xs leading-relaxed">
+          {nodeDescription}
+        </p>
+      ) : null}
       {lintIssues && lintIssues.length > 0 && (
         <ul aria-label="Avisos do nó" className="grid gap-1 rounded border p-2 text-xs">
           {lintIssues.map((d, i) => (
