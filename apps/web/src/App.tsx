@@ -3,7 +3,7 @@ import { parseAuthConfig } from "./auth/auth-gate.ts";
 import { LoginGate } from "./auth/login-gate.tsx";
 import { sampleEdges, sampleNodes } from "./canvas/sample-flow.ts";
 import { type CanvasFocusRequest, StudioCanvas } from "./canvas/studio-canvas.tsx";
-import { ChatPanel } from "./chat/chat-panel.tsx";
+import { ChatWorkspace } from "./chat/chat-workspace.tsx";
 import type { ModelOption } from "./chat/model-selector.tsx";
 import { BACKEND_SERVICES } from "./components/backend-services.ts";
 import { useConnectivity } from "./components/offline-banner.tsx";
@@ -350,12 +350,11 @@ function StudioShell({ onLogout, showLogout }: { onLogout: () => void; showLogou
           />
         </div>
       ) : tab === "chat" ? (
-        <div className="min-h-0 flex-1 overflow-hidden p-gutter">
-          <ChatPanel
+        <div className="flex min-h-0 flex-1 overflow-hidden">
+          <ChatWorkspace
             endpoint="/v1/chat/completions"
             model="~openai/gpt-luna-latest"
             models={STUDIO_MODELS}
-            className="mx-auto h-full max-w-4xl"
           />
         </div>
       ) : (

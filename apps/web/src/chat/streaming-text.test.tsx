@@ -77,4 +77,44 @@ describe("StreamingText", () => {
     expect(screen.getByRole("link", { name: "rel" }).getAttribute("href")).toBe("/ajuda");
     expect(container.querySelectorAll("a")).toHaveLength(1);
   });
+
+  it("renderiza títulos, divisor, listas, tabelas e negrito com código inline aninhado", () => {
+    const md = [
+      "# Resumo",
+      "",
+      "## Passo a passo",
+      "",
+      "Pega o **texto HTML do `<a>` na posição `id`** da página.",
+      "",
+      "---",
+      "",
+      "- Item um",
+      "- Item dois",
+      "",
+      "| Chave | Valor |",
+      "| --- | --- |",
+      "| `a` | **1** |",
+    ].join("\n");
+
+    const { container } = render(<StreamingText text={md} />);
+    expect(screen.getByRole("heading", { level: 3, name: "Resumo" })).toBeDefined();
+    expect(screen.getByRole("heading", { level: 4, name: "Passo a passo" })).toBeDefined();
+    expect(container.querySelector("hr")).not.toBeNull();
+    expect(container.querySelectorAll("ul li")).toHaveLength(2);
+    expect(container.querySelectorAll("table tbody tr")).toHaveLength(1);
+    const strong = container.querySelector("p strong");
+    expect(strong?.querySelectorAll("code")).toHaveLength(2);
+    expect(strong?.textContent).not.toContain("`");
+    expect(container.textContent).not.toContain("## Passo");
+    expect(container.textContent).not.toContain("---");
+  });
+
+  it("mantém ** literal dentro de código inline e dispara onOpenCode no bloco cercado", () => {
+    const onOpenCode = vi.fn();
+    const md = ["Use `a ** b` para potência.", "", "```ts", "const x = 1;", "```"].join("\n");
+    const { container } = render(<StreamingText text={md} onOpenCode={onOpenCode} />);
+    expect(container.querySelector("p code")?.textContent).toBe("a ** b");
+    screen.getByRole("button", { name: "Abrir no editor" }).click();
+    expect(onOpenCode).toHaveBeenCalledWith("const x = 1;", "ts", 0);
+  });
 });
