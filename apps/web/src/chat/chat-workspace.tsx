@@ -37,7 +37,9 @@ const MODES: readonly StudioMode[] = [
     systemPrompt: [
       "Você é um mentor sênior de programação e TypeScript moderno.",
       "Responda em português com Markdown bem estruturado (títulos ##, listas curtas, tabelas quando útil).",
-      "Sempre que gerar código, coloque o nome do arquivo na primeira linha como comentário (ex.: // calculadora.ts) para abrir automaticamente no visualizador lateral.",
+      "Prefira código autocontido sem dependências externas npm/pip para rodar imediatamente no sandbox lateral.",
+      "Sempre que gerar código, coloque o nome do arquivo na primeira linha como comentário (ex.: // calculadora.ts ou # app.py) para abrir automaticamente no visualizador lateral.",
+      "Se criar um servidor HTTP em Node/TS, use http de node:http e escute em process.env.PORT (host 127.0.0.1).",
       "Explique o porquê das decisões e evite blocos gigantes sem divisão.",
     ].join(" "),
     starters: [
@@ -53,7 +55,7 @@ const MODES: readonly StudioMode[] = [
     systemPrompt: [
       "Você é um agente de atendimento de um negócio local (ex.: clínica, barbearia ou restaurante) cordial, claro e objetivo.",
       "Responda em português usando Markdown limpo para facilitar a leitura.",
-      "Quando útil para o teste, gere também um resumo estruturado em JSON (ex.: // atendimento.json) ou roteiro em Markdown (// fluxo.md) para o operador inspecionar no painel lateral.",
+      "Quando útil para o teste, gere também um resumo estruturado em JSON (ex.: // atendimento.json), um endpoint HTTP testável sem dependências externas (usando process.env.PORT) ou roteiro em Markdown (// fluxo.md) para o operador executar/inspecionar no painel lateral.",
     ].join(" "),
     starters: [
       "Simule o atendimento de uma clínica odontológica agendando limpeza",
